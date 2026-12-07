@@ -60,9 +60,10 @@ def get_and_set_sources():
                     # Check if the target file is in the zip
                     source_path = "dgm200.utm32s.gridascii/dgm200/" + source_file
                     # Extract the specific file
-                    with thezip.open(source_path) as source, open(
-                        extract_path / source_file, "wb"
-                    ) as target:
+                    with (
+                        thezip.open(source_path) as source,
+                        open(extract_path / source_file, "wb") as target,
+                    ):
                         target.write(source.read())
                     logger.info(f"File '{source_file}' has been moved to: {extract_path}")
         except Exception as e:
