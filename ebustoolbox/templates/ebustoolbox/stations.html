@@ -48,15 +48,16 @@
         <div class="flex items-center gap-4 flex-wrap px-6 pb-5">
           <span class="text-xs font-semibold text-slate-500 tracking-wide">{% translate 'Voreinstellung für alle' %}</span>
           <div class="flex p-0.5 gap-0.5 bg-slate-100 rounded-full">
-            <button type="button" id="presetAutoButton" data-color="amber" onclick="applyPreset('auto')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-slate-500 text-sm font-semibold rounded-full">
-              {% include "ebustoolbox/partials/electrification_icon.html" with state="auto" size_class="h-4 w-4" %}
-              <span>{% translate 'Automatisch' %}</span>
-            </button>
             <button type="button" id="presetNeverButton" data-color="gray" onclick="applyPreset('never')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-slate-500 text-sm font-semibold rounded-full">
               {% include "ebustoolbox/partials/electrification_icon.html" with state="never" size_class="h-4 w-4" %}
               <span>{% translate 'Keine' %}</span>
             </button>
+            <button type="button" id="presetAutoButton" data-color="amber" onclick="applyPreset('auto')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-slate-500 text-sm font-semibold rounded-full">
+              {% include "ebustoolbox/partials/electrification_icon.html" with state="auto" size_class="h-4 w-4" %}
+              <span>{% translate 'Automatisch' %}</span>
+            </button>
           </div>
+          <span class="text-xs text-slate-500">{% translate 'Standardmäßig werden keine Endhaltestellen elektrifiziert.' %}</span>
           <button type="button" id="resetDeviationsButton" onclick="resetDeviations()" class="hidden text-sm font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800">
             {% translate 'Abweichungen zurücksetzen' %}
           </button>
@@ -259,8 +260,9 @@
   let currentStatusFilter = "all";
   // "Voreinstellung für alle" the user last explicitly applied. Used to know what
   // "Abweichungen zurücksetzen" should reset back to, and which preset button stays
-  // highlighted even after some stations have been overridden individually.
-  let lastPreset = "auto";
+  // highlighted even after some stations have been overridden individually. Stations are
+  // not electrified unless the user chooses otherwise, so this defaults to "never".
+  let lastPreset = "never";
 
   function validate() {
     stationSearch.value = "";
@@ -339,7 +341,7 @@
    * @returns {"always"|"auto"|"never"|"custom"}
    */
   function computeMode(counts) {
-    if (TOTAL_STATIONS === 0) return "auto";
+    if (TOTAL_STATIONS === 0) return "never";
     if (counts.always === TOTAL_STATIONS) return "always";
     if (counts.never === TOTAL_STATIONS) return "never";
     if (counts.auto === TOTAL_STATIONS) return "auto";
@@ -516,8 +518,9 @@
     setInitialStateOfButtons();
 
     // lastPreset seeds "Abweichungen zurücksetzen": if the scenario already is a pure
-    // preset, that's the base to reset to; otherwise default to "Automatisch".
-    lastPreset = computeMode(countsByState()) === "never" ? "never" : "auto";
+    // "Automatisch" preset, that's the base to reset to; otherwise fall back to the
+    // default "Keine" (not electrified).
+    lastPreset = computeMode(countsByState()) === "auto" ? "auto" : "never";
 
     updateSummary();
     setStatusFilter("all");
