@@ -633,6 +633,13 @@ class EflipsIngestScheduleReaderBase(ScheduleReader, ABC):
 
                 self._ingester.ingest(uuid_or_errors, self._progress_callback)
 
+                # eflips-model defaults is_electrifiable to True, django-simba to False.
+                # Stations that are not electrified should not be electrifiable by default.
+                Station = eflips.model.Station
+                session.query(Station).filter(
+                    Station.scenario_id == scenario_id, Station.is_electrified.is_(False)
+                ).update({Station.is_electrifiable: False})
+
                 scenario.task_id = django_assigned_task_id
             except Exception:
                 self._errors = [traceback.format_exc()]

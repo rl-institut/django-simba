@@ -20,6 +20,9 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#410)](https://github.com/rl-institut/django-simba/issues/410)
+- Stations imported with the VDV and BVG-XML ingesters that are not electrified are no longer electrifiable by default, matching CSV uploads. Previously they showed up as "Automatisch" (optimizer stations) although no electrification is the default (also fixes #345)
+
 - [(#412)](https://github.com/rl-institut/django-simba/issues/412)
 - Fix deleting scenarios from the dashboard outside Firefox (event.originalTarget is Firefox-only)
 - Warn that deleting an uploaded source also deletes all its variants
