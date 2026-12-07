@@ -283,7 +283,7 @@ X_FRAME_OPTIONS = "DENY"
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 UPLOAD_PATH = "uploads/"
-MEDIA_ROOT = env.str("DJANGO_MEDIA_ROOT", "media/")
+MEDIA_ROOT = BASE_DIR / env.str("DJANGO_MEDIA_ROOT", "media/")
 
 # Optional: maximum allowed file size for uploads.
 # Given in KB, stored in Bytes. Default 64 MB.

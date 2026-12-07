@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django_mapengine import setup
 from django_mapengine.setup import Zoom  # noqa: F401
 
@@ -30,7 +32,9 @@ MAP_ENGINE_API_CLUSTERS = [
     # setup.ClusterAPI("wind", "map", "MyExamplePoint"),
 ]
 
-MAP_ENGINE_STYLES_FOLDER = "django_mapengine/static/django_mapengine/"
+MAP_ENGINE_STYLES_FOLDER = (
+    Path(__file__).resolve().parent.parent / "django_mapengine/static/django_mapengine"
+)
 MAP_ENGINE_LAYERS_AT_STARTUP = ["station", "routes", "station-badge", "station-badge-bg"]  # "myexamplemultipolygon"]
 # These zoom levels define, where the specific features, e.g. points, lines choropleths (?) are
 # visible

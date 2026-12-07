@@ -20,6 +20,11 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#144)](https://github.com/rl-institut/django-simba/issues/144)
+- Make file paths independent of the working directory (map styles folder, example and static files, MEDIA_ROOT)
+- get_static_file_path always returns the absolute path in the app static folder. Behaviour change: in production (DEBUG=False) the SimBA optimizer now uses default_optimizer.cfg instead of the built-in SimBA defaults, and the default example files are found
+- MEDIA_ROOT is now an absolute path relative to BASE_DIR, fixing zip downloads of scenarios
+
 - [(#406)](https://github.com/rl-institut/django-simba/issues/406)
 - Prefix DJANGO_HOST_URL with https:// if it has no scheme, so links in registration e-mails are clickable
 - Document DJANGO_HOST_URL and the EMAIL_* settings in the README

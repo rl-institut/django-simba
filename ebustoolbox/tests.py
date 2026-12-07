@@ -638,7 +638,8 @@ class ConsumptionTestCase(TransactionTestCase):
             )
         # Add a temperature object
         temp = create_temperatures(django_scenario)
-        with self.assertLogs(logger="custom") as cm:
+        # capture debug logs, since no warning is expected here
+        with self.assertLogs(logger="custom", level="DEBUG") as cm:
             schedule, args = tasks.get_schedule_from_db(django_scenario)
             # Check if any log entry contains the substring
             self.assertFalse(

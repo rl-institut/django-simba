@@ -165,7 +165,7 @@ def input_files_to_database(cleaned_data: dict, request: HttpRequest):
     """
     django_scenario = scenario_to_db(cleaned_data, request)
     schedule_reader = schedule_readers.SimbaScheduleReader(
-        file_path=r"ebustoolbox/static/ebustoolbox/examples/trips_example.csv"
+        file_path=settings.BASE_DIR / "ebustoolbox/static/ebustoolbox/examples/trips_example.csv"
     )
     _ = schedule_reader.write_to_db(django_scenario.id)
 
