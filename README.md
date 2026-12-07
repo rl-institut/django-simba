@@ -248,4 +248,6 @@ For questions, contact [ebus2030@rl-institut.de](mailto:ebus2030@rl-institut.de)
 
 This software is licensed under the MIT License, see [LICENSE](LICENSE).
 
+It depends on packages licensed under the GNU Affero General Public License v3.0 (AGPL-3.0), most notably eflips-depot, eflips-eval, eflips-ingest, eflips-impact, eflips-model and [SimBA](https://github.com/rl-institut/SimBA). These keep their own licenses. If you deploy django-simba together with them, e.g. as a web service, the combined work is subject to their AGPL-3.0 obligations, such as offering the corresponding source code to its users.
+
 Some visual assets are licensed from Freepik under a Premium License. They may only be used within this project. They cannot be reused, redistributed or modified outside of it without a valid Freepik license.

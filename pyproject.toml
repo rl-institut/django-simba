@@ -3,7 +3,7 @@ name = "django-simba"
 version = "0.1.0"
 description = "Django Integration of [simBA](https://github.com/rl-institut/SimBA) and [eFLips-Depot](https://github.com/mpm-tu-berlin/eflips-depot)"
 authors = ["Reiner Lemoine Institut <info@rl-institut.de>"]
-license = "AGPLv3"
+license = "MIT"
 readme = "README.md"
 packages = [{include = "ebustoolbox"},
             {include = "django_mapengine"},
