@@ -1,3 +1,17 @@
+"""
+Load the consumption tables of the default vehicle types.
+
+The tables (``<length>m_consumption_ji2022_bvg.csv``) are the Ji et al. (2022) regression of
+``eflips.model.ConsumptionLut.table_generator`` for the default types' empty and allowed mass
+(13 000 and 19 000 kg per 12 m), scaled over temperature and speed to the measured consumption of
+BVG's Solaris Urbino 18 fleet. They were generated with ``calibrated_table`` of eflips-x
+(``eflips/x/steps/modifiers/consumption_luts.py``, table ``JI2022_BVG_GN``, eflips-x 2.0.0a44,
+eflips-model 11.4.2) and thinned to the level of loading 0, 0.5 and 1 (consumption is nearly
+linear in the load, max. deviation 0.4 %) to keep SimBA's lookup fast. They replace the earlier
+example tables, whose heating energy grew with speed and overstated the winter consumption of the
+12 m and 18 m buses about fourfold.
+"""
+
 from django.core.management.base import BaseCommand
 from core.deepcopy import reset_postgres_auto_increments
 from ebustoolbox.default_scenario import get_default_scenario
@@ -13,10 +27,8 @@ class Command(BaseCommand):
         reset_postgres_auto_increments(apps=[Scenario._meta.app_label])
         scenario = get_default_scenario(DefaultScenario, Scenario).scenario
         consumption_paths = {
-            7: "./ebustoolbox/static/ebustoolbox/examples/6m_consumption_sprinter_6m.csv",
-            10: "./ebustoolbox/static/ebustoolbox/examples/10m_consumption_lle_99.csv",
-            12: "./ebustoolbox/static/ebustoolbox/examples/12m_consumption_nor_bus.csv",
-            18: "./ebustoolbox/static/ebustoolbox/examples/18m_consumption_solaris_18m.csv",
+            length: f"./ebustoolbox/static/ebustoolbox/examples/{length}m_consumption_ji2022_bvg.csv"
+            for length in (7, 10, 12, 18)
         }
         default_vts = VehicleType.objects.filter(scenario=scenario)
         for length, path in consumption_paths.items():

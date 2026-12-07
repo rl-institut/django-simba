@@ -20,6 +20,8 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- Replace the consumption tables of the default vehicle types (7, 10, 12 and 18 m) with the Ji et al. (2022) regression for their masses, scaled to the measured consumption of BVG's articulated buses (the `JI2022_BVG_GN` table of eflips-x). The previous example tables overstated the winter consumption of the 12 m and 18 m buses about fourfold (e.g. 8.2 instead of 1.9 kWh/km for a 12 m bus at -12 °C and 18 km/h) and understated the 7 m bus in summer. `load_consumption` replaces the tables of the default scenario on the next start; existing scenarios keep the tables they were created with
+
 - [(#292)](https://github.com/rl-institut/django-simba/pull/292)
 - Overall design update
 - Hide stations table by default for better UX
