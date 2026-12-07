@@ -319,8 +319,18 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS
 SECURE_HSTS_PRELOAD = env.bool("DJANGO_SECURE_HSTS_PRELOAD", default=True)
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-proxy-ssl-header
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+
+def normalize_host_url(url):
+    """Strip trailing slashes and prefix https:// if no scheme is given."""
+    url = url.rstrip("/")
+    if url and "://" not in url:
+        url = "https://" + url
+    return url
+
+
 # under which URL can server be reached? Used in email verification
-DJANGO_HOST_URL = env("DJANGO_HOST_URL", default="").rstrip('/')
+DJANGO_HOST_URL = normalize_host_url(env("DJANGO_HOST_URL", default=""))
 if not DJANGO_HOST_URL:
     print("No DJANGO_HOST_URL set, emails might contain only partial links")
 

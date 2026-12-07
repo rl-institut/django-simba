@@ -20,6 +20,10 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#406)](https://github.com/rl-institut/django-simba/issues/406)
+- Prefix DJANGO_HOST_URL with https:// if it has no scheme, so links in registration e-mails are clickable
+- Document DJANGO_HOST_URL and the EMAIL_* settings in the README
+
 - [(#240)](https://github.com/rl-institut/django-simba/issues/240)
 - Set the package license in pyproject.toml to MIT, matching LICENSE
 - Note the AGPL-3.0 dependencies in the License section of the README

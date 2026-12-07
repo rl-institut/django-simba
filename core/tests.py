@@ -2,7 +2,7 @@ from datetime import datetime
 
 from .deepcopy import deepcopy as deepcopy_db
 
-from django.test import TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from ebustoolbox.models import (
     User,
@@ -19,8 +19,17 @@ from ebustoolbox.models import (
 from ebustoolbox.tests import build_scenario
 from ebustoolbox.tasks import run_toolchain_from_scenario
 from ebustoolbox.util import get_unique_task_id
+from ebusdjango.settings import normalize_host_url
 
 from .models import Progress
+
+
+class TestNormalizeHostUrl(SimpleTestCase):
+    def test_normalize_host_url(self):
+        assert normalize_host_url("") == ""
+        assert normalize_host_url("webus.example.org/") == "https://webus.example.org"
+        assert normalize_host_url("https://webus.example.org/") == "https://webus.example.org"
+        assert normalize_host_url("http://127.0.0.1:8000") == "http://127.0.0.1:8000"
 
 
 class TestDeepCopy(TransactionTestCase):

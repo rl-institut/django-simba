@@ -101,6 +101,19 @@ When a schedule is uploaded, the elevations of the stations are looked up via th
 - To import the data again, delete the downloaded files in `MEDIA_ROOT` and the stored raster, e.g. via `python manage.py shell -c "from elevation_api.models import Elevation; Elevation.objects.all().delete()"`, and restart the server.
 - Test the API in the browser: `http://127.0.0.1:8000/elevation_api/YOUR_ELEVATION_TOKEN/api/v1/lookup/?locations=52.5219,13.4132|48.1374,11.5755`
 
+#### Production / e-mail
+For a production deployment, set the public URL of the server and an SMTP server in `.env`:
+```text
+DJANGO_HOST_URL=https://your.domain
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.your.domain
+EMAIL_PORT=587
+EMAIL_HOST_USER=webus@your.domain
+EMAIL_HOST_PASSWORD=secret
+```
+- `DJANGO_HOST_URL` is the public URL used for links in e-mails, e.g. registration. Without a scheme, `https://` is assumed.
+- Without `EMAIL_BACKEND`, e-mails are only written to the console. `EMAIL_HOST_USER` is also the sender address, and TLS is always on. For Exchange servers with missing or self-signed certificates, use `EMAIL_BACKEND=core.email.NoCheckEmailBackend`.
+
 ### Set up Django
 Run the commands inside the virtual environment, e.g. prefixed with `poetry run`.
 1. Set up the database: `python manage.py migrate`. This also creates the user `admin` (password `DJANGO_ADMIN_PASSWORD`) and the default scenario with the default vehicle types. Add further admin accounts with `python manage.py createsuperuser`.
@@ -127,6 +140,7 @@ django-simba is then available under http://127.0.0.1:8000/. The repository is m
 
 - Stop and remove the containers: `sudo docker compose down`
 - Rebuild after dependency changes: `sudo docker compose up --build`
+- For a production deployment, also set `DJANGO_HOST_URL` and the e-mail settings, see [Production / e-mail](#production--e-mail).
 - The database is stored in the volume `postgres_data` and kept when the containers are removed. List volumes with `sudo docker volume ls`, remove one (with the containers stopped) with `sudo docker volume rm VOLUME_ID`.
 
 #### Without compose
