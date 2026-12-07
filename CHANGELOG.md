@@ -20,6 +20,10 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#407)](https://github.com/rl-institut/django-simba/issues/407)
+- Show the plot of critical rotations by distance in the results again
+- The dist_histogram endpoint (and its JSON export) now uses the language independent keys "not_critical" and "critical" instead of translated names; the template translates them
+
 - [(#186)](https://github.com/rl-institut/django-simba/issues/186)
 - Remove the unreachable legacy MinimalMapengineView, its URL and its templates (minimal_mapengine.html, components/layer_box.html, components/layer_button.html in the root templates folder). The map in the results page uses the ebustoolbox templates
 

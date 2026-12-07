@@ -1712,6 +1712,10 @@
                     console.error("Error loading histogram data:", data.error);
                     return;
                 }
+                const labels = {
+                    not_critical: '{% translate "Nicht kritisch" %}',
+                    critical: '{% translate "kritisch" %}',
+                };
 
                 const chart = echarts.init(document.getElementById(chartId), 'ebusPalette');
                 chart.setOption({
@@ -1729,7 +1733,7 @@
                     legend: {
                         top: 60,
                         right: 0,
-                        data: ['Nicht kritisch', 'kritisch'],
+                        data: [labels.not_critical, labels.critical],
                         orient: 'vertical',
                     },
                     grid: {
@@ -1751,20 +1755,20 @@
                     },
                     series: [
                         {
-                            name: 'Nicht kritisch',
+                            name: labels.not_critical,
                             type: 'bar',
                             stack: 'total',
                             barWidth: '60%',
                             emphasis: { focus: 'series' },
-                            data: data.data['Nicht kritisch']
+                            data: data.data.not_critical
                         },
                         {
-                            name: 'kritisch',
+                            name: labels.critical,
                             type: 'bar',
                             stack: 'total',
                             barWidth: '60%',
                             emphasis: { focus: 'series' },
-                            data: data.data['kritisch']
+                            data: data.data.critical
                         }
                     ]
                 });
@@ -2353,7 +2357,7 @@
 
         fetchAndRenderStats("stats", "_", "_"),
         fetchAndRenderGanttChart("gantt","ganttChart","_"),
-        // fetchAndRenderStackedHistogram("dist_histogram", "DistHistogramChart", "Verteilung Umlaufdistanzen"),
+        fetchAndRenderStackedHistogram("dist_histogram", "DistHistogramChart", "Verteilung Umlaufdistanzen"),
         // fetchAndRenderHistogram("speed_histogram", "SpeedHistogramChart", "Verteilung Durchschnittsgeschwindigkeiten"),
         fetchAndRenderSoCHistogram("soc_hist", "soc-heatmap"),
         fetchAndRenderGanttChartSOC("gantt", "soc-gantt", "Fahrzeug Ladestand über Zeit"),

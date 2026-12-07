@@ -1538,6 +1538,8 @@ def get_dist_hist(task_id: str) -> dict:
         filter_dict["vehicle__id__in"] = buses
 
     df = get_distances_as_dataframe(scenario.id, buses)
+    if df.empty:
+        return {"bins": [], "data": {"not_critical": [], "critical": []}}
     critical_df = get_critical_rotations_as_dataframe(scenario.id, buses)
 
     df = df.rename(columns={"rotation_id": "R_id"})
@@ -1566,9 +1568,10 @@ def get_dist_hist(task_id: str) -> dict:
 
     return {
         "bins": grouped.index.tolist(),
+        # language independent keys, translated in the template
         "data": {
-            _("Nicht kritisch"): grouped["Nicht kritisch"].tolist(),
-            _("kritisch"): grouped["kritisch"].tolist(),
+            "not_critical": grouped["Nicht kritisch"].tolist(),
+            "critical": grouped["kritisch"].tolist(),
         },
     }
 
