@@ -49,9 +49,8 @@ django-widget-tweaks = "^1.5.0"
 
 eflips-depot = "^4.20.5"
 eflips-eval = "^1.11.0"
-# 2.5.0 (SIMBA_ELEVATION_URL) is merged but not on PyPI yet: its upload hit PyPI's temporary
-# upload freeze. Switch back to "^2.5.0" once it is released.
-eflips-ingest = { git = "https://github.com/mpm-tu-berlin/eflips-ingest.git", rev = "79895c9" }
+# 2.5.0 reads SIMBA_ELEVATION_URL (see ebusdjango.settings)
+eflips-ingest = "^2.5.0"
 # A dependency of the packages above anyway, pinned because the Django models mirror its
 # tables (see ebustoolbox.tests.EflipsModelSchemaTestCase)
 eflips-model = "^11.5.0"

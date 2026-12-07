@@ -1191,24 +1191,20 @@ name = "eflips-ingest"
 version = "2.5.0"
 description = "A collection of import scripts for converting bus schedule data into the [eflips-model](https://github.com/mpm-tu-berlin/eflips-model) data format."
 optional = false
-python-versions = ">=3.11,<3.15"
+python-versions = "<3.15,>=3.11"
 groups = ["main"]
-files = []
-develop = false
+files = [
+    {file = "eflips_ingest-2.5.0-py3-none-any.whl", hash = "sha256:c7546fc1ca29d7f7afcb4289cbc39e2dbc9f46c29a15471bacf3c440aa0b2c39"},
+    {file = "eflips_ingest-2.5.0.tar.gz", hash = "sha256:f1adaf2bb29af8958a62013fc4516c1906ef0a1991aec551f91b32392ead2c00"},
+]
 
 [package.dependencies]
 eflips-model = ">=11.4.0,<12.0.0"
-gtfs-kit = "^12.0.0"
-lxml = "^6.1.0"
-pyproj = "^3.6.1"
-pytz = "^2024.1"
+gtfs-kit = ">=12.0.0,<13.0.0"
+lxml = ">=6.1.0,<7.0.0"
+pyproj = ">=3.6.1,<4.0.0"
+pytz = ">=2024.1,<2025.0"
 xsdata = {version = ">=24.1,<27", extras = ["cli", "lxml"]}
-
-[package.source]
-type = "git"
-url = "https://github.com/mpm-tu-berlin/eflips-ingest.git"
-reference = "79895c9"
-resolved_reference = "79895c9ae5dd2c1956e8d5a982895f67c7ec04e1"
 
 [[package]]
 name = "eflips-model"
@@ -4021,4 +4017,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11, <3.14"
-content-hash = "0a2b7b8fb88c7b20ca442b8dc88d87b38bc0cafca349a36ffbaa48ed814324f5"
+content-hash = "9584c906265972a8ec1451b1ee20c4932ca7d40d4c14ab1cc8af3820a7705e8e"
