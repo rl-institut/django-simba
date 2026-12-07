@@ -86,3 +86,23 @@ class TestElevationSources(TestCase):
         get.assert_not_called()
         self.assertEqual(errors, [None])
         self.assertAlmostEqual(elevations[0], ELEVATION, places=3)
+
+    @mock.patch("elevation_api.api.requests.get")
+    def test_coordinates_outside_raster_have_no_elevation(self, get):
+        """Points just outside the raster return an error instead of a value read from the opposite edge"""
+        get.return_value = mock_response(make_gridascii_zip())
+        raster = api.get_and_set_sources()
+        gt, width, height = raster.geotransform, raster.width, raster.height
+        # A few pixels beyond each edge. West and north give negative indices, which numpy would wrap around.
+        pixels = [
+            (-5, height / 2),
+            (width / 2, -5),
+            (width + 5, height / 2),
+            (width / 2, height + 5),
+        ]
+        lons, lats = zip(*(api.pixelToMap(gt, pixel) for pixel in pixels))
+        elevations, errors = api.get_elevation([LAT, *lats], [LON, *lons])
+        self.assertAlmostEqual(elevations[0], ELEVATION, places=3)
+        self.assertIsNone(errors[0])
+        self.assertEqual(elevations[1:], [0] * len(pixels))
+        self.assertTrue(all(error is not None for error in errors[1:]))

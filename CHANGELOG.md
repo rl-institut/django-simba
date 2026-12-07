@@ -21,7 +21,7 @@ Template:
 ## [x.x.x] - Unreleased
 ### Changed
 - [(#419)](https://github.com/rl-institut/django-simba/pull/419)
-- Fix elevation API data import: use the 2020 DGM200 gridascii release as default source (the current release is only available as GeoTIFF), do not keep an empty Elevation entry after a failed download, and use the WGS84 raster directly after the first import
+- Fix elevation API data import: use the 2020 DGM200 gridascii release as default source (the current release is only available as GeoTIFF), do not keep an empty Elevation entry after a failed download, and use the WGS84 raster directly after the first import. Coordinates west or north of the elevation data returned wrong elevations instead of an error
 - Add missing installation steps to the README (load_consumption, compilemessages, tailwind install) and document the MapTiler key and elevation data
 
 - [(#292)](https://github.com/rl-institut/django-simba/pull/292)

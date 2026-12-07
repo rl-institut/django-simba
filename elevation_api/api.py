@@ -157,6 +157,15 @@ def get_elevation(lats: List[float], lons: List[float]) -> tuple[list[float], li
 def _get_elevation_interpolated(lats, lons, raster):
     nodata, relevant_x, relevant_y, xs, ys = get_relevant_pixels(lats, lons, raster)
 
+    # Coordinates outside of the raster have no data. This has to be checked explicitly: numpy would read negative
+    # indices (west or north of the raster) from the opposite edge and return a wrong elevation without error.
+    if (
+        min(relevant_x) < 0
+        or min(relevant_y) < 0
+        or max(relevant_x) >= raster.width
+        or max(relevant_y) >= raster.height
+    ):
+        raise NanValueException
     try:
         relevant_z = raster.bands[0].data()[(relevant_y, relevant_x)]
     except IndexError:
