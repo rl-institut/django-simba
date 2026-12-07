@@ -34,7 +34,12 @@ env.read_env(str(ROOT_DIR.path(".env")))
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DJANGO_ELEVATION_TOKEN = env.str("DJANGO_ELEVATION_TOKEN", "notoken")
-OPENELEVATION_URL = env.str("OPENELEVATION_URL", "")
+# Base URL of this server's own elevation API including the token, e.g.
+# http://127.0.0.1:8000/elevation_api/<DJANGO_ELEVATION_TOKEN>. eflips-ingest (>= 2.5.0) reads the
+# same variable from the environment (read_env puts .env values there) and asks this API first
+# when its ingesters look up altitudes. Do not name it OPENELEVATION_URL: eflips-model reads that
+# as an OpenElevation server and queries it with POST /api/v1/lookup, which this API does not answer.
+SIMBA_ELEVATION_URL = env.str("SIMBA_ELEVATION_URL", "")
 SEARCH_STATION_LOCATIONS = env.bool("DJANGO_SEARCH_STATIONS", default=True)
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
