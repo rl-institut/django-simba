@@ -1080,6 +1080,98 @@ class StationsView(ScenarioMixIn, TemplateView):
         return response
 
 
+# costs page parameters of the scenario -> scale from the form (percent) to the stored value
+SCENARIO_TCO_PARAMETERS = {
+    "project_duration": 1,
+    "interest_rate": 0.01,
+    "inflation_rate": 0.01,
+    "staff_cost": 1,
+    "energy_cost": 1,
+    "fuel_cost": 1,
+    "maint_cost": 1,
+    "maint_cost_diesel": 1,
+    "maint_infr_cost": 1,
+    "taxes": 1,
+    "insurance": 1,
+    "pef_general": 0.01,
+    "pef_wages": 0.01,
+    "pef_energy": 0.01,
+    "pef_fuel": 0.01,
+    "pef_insurance": 0.01,
+    "eta_avail": 0.01,
+    # not needed, but useful when restoring/loading values
+    "useful_life_chargepoint_depot": 1,
+    "procurement_cost_chargepoint_depot": 1,
+    "useful_life_chargepoint_opp": 1,
+    "procurement_cost_chargepoint_opp": 1,
+    "cost_escalation_chargepoint": 0.01,
+}
+# costs page parameters given once per vehicle type -> scale, as above
+VEHICLE_TCO_PARAMETERS = {
+    "useful_life_bus": 1,
+    "procurement_cost_bus": 1,
+    "procurement_cost_diesel": 1,
+    "cost_escalation_bus": 0.01,
+    "useful_life_battery": 1,
+    "procurement_cost_battery": 1,
+    "cost_escalation_battery": 0.01,
+}
+
+
+def store_tco_parameters(scenario, vehicle_types, scenario_values, vehicle_values):
+    """Save the costs page values to the scenario, its vehicle types and their batteries.
+
+    All values are in stored units (fractions, not percent). vehicle_values holds one dict
+    per vehicle type, in the order of vehicle_types.
+    """
+    scenario.tco_parameters.update(scenario_values)
+    # the scenario parameters are now in the legacy format
+    # transform them using the migration feature
+    new_params = migrate_legacy_tco_forward(scenario.tco_parameters)
+    if new_params is not None:
+        scenario.tco_parameters = new_params
+    scenario.save(update_fields=["tco_parameters"])
+
+    # The charging point values above are priced per charging point by the
+    # toolchain, which creates the charging point types once the simulation
+    # has produced the areas and stations they belong to
+
+    for vehicle_type, values in zip(vehicle_types, vehicle_values):
+        vehicle_type.tco_parameters = {
+            "useful_life": int(values["useful_life_bus"]),
+            "procurement_cost": float(values["procurement_cost_bus"]),
+            "procurement_cost_diesel": float(values["procurement_cost_diesel"]),
+            "cost_escalation": float(values["cost_escalation_bus"]),
+        }
+        vehicle_type.save(update_fields=["tco_parameters"])
+        battery_type = vehicle_type.battery_type
+        if battery_type is not None:
+            battery_type.tco_parameters = {
+                "useful_life": int(values["useful_life_battery"]),
+                "procurement_cost": float(values["procurement_cost_battery"]),
+                "cost_escalation": float(values["cost_escalation_battery"]),
+            }
+            battery_type.save(update_fields=["tco_parameters"])
+        else:
+            logger.warning(f"VehicleType {vehicle_type.name} has no associated battery")
+
+
+def store_default_tco_parameters(scenario):
+    """Store the defaults of the manual form for "Keine Eingabe" on the costs page.
+
+    Without this, the TCO would use the model defaults, which price batteries and
+    charging points at 0 € and leave those categories empty.
+    """
+    initial = {name: field.initial for name, field in ManualTcoForm.base_fields.items()}
+    vehicle_types = scenario.vehicletype_set.order_by("id")
+    store_tco_parameters(
+        scenario,
+        vehicle_types,
+        {param: initial[param] for param in SCENARIO_TCO_PARAMETERS},
+        [{name: initial[name] for name in VEHICLE_TCO_PARAMETERS}] * len(vehicle_types),
+    )
+
+
 class CostsView(ScenarioMixIn, TemplateView):
     success_name = "simba:depots"
     template_name = "ebustoolbox/costs.html"
@@ -1137,95 +1229,31 @@ class CostsView(ScenarioMixIn, TemplateView):
             return self.render_to_response(context)
         match form.cleaned_data["input_mode"]:
             case "no_input":
-                pass
+                store_default_tco_parameters(self.scenario)
             case "manual":
                 manual_form = context["costs_manual"]
                 if not manual_form.is_valid():
                     logger.debug("Invalid Cost Manual Form provided")
                     return self.render_to_response(context)
                 form_data = manual_form.cleaned_data
-                # save TCO parameters to their respective models
-                # some parameters are defined per instance (for example, cost per vehicle type)
-                # Scenario TCO
-                # parameter name -> scale (for percentages)
-                scenario_parameters = {
-                    "project_duration": 1,
-                    "interest_rate": 0.01,
-                    "inflation_rate": 0.01,
-                    "staff_cost": 1,
-                    "energy_cost": 1,
-                    "fuel_cost": 1,
-                    "maint_cost": 1,
-                    "maint_cost_diesel": 1,
-                    "maint_infr_cost": 1,
-                    "taxes": 1,
-                    "insurance": 1,
-                    "pef_general": 0.01,
-                    "pef_wages": 0.01,
-                    "pef_energy": 0.01,
-                    "pef_fuel": 0.01,
-                    "pef_insurance": 0.01,
-                    "eta_avail": 0.01,
-                    # not needed, but useful when restoring/loading values
-                    "useful_life_chargepoint_depot": 1,
-                    "procurement_cost_chargepoint_depot": 1,
-                    "useful_life_chargepoint_opp": 1,
-                    "procurement_cost_chargepoint_opp": 1,
-                    "cost_escalation_chargepoint": 0.01,
-                }
-
-                for param, scale in scenario_parameters.items():
+                # the form shows percentages, the models store fractions
+                scenario_values = {}
+                for param, scale in SCENARIO_TCO_PARAMETERS.items():
                     try:
-                        self.scenario.tco_parameters[param] = form_data[param] * scale
+                        scenario_values[param] = form_data[param] * scale
                     except KeyError:
                         logger.warning(f"TCO Scenario: Parameter {param} not found")
-                # the scenario parameters are now in the legacy format
-                # transform them using the migration feature
-                new_params = migrate_legacy_tco_forward(self.scenario.tco_parameters)
-                if new_params is not None:
-                    self.scenario.tco_parameters = new_params
-
-                self.scenario.save(update_fields=["tco_parameters"])
-
-                # The charging point values above are priced per charging point by the
-                # toolchain, which creates the charging point types once the simulation
-                # has produced the areas and stations they belong to
-
-                # VehicleType/BatteryType TCO
                 # multiple vehicle types allowed -> multiple values in form
-                for idx, vehicle_type in enumerate(context["vehicle_types"]):
-                    vehicle_type.tco_parameters = {
-                        "useful_life": int(request.POST.getlist("costs-useful_life_bus")[idx]),
-                        "procurement_cost": float(
-                            request.POST.getlist("costs-procurement_cost_bus")[idx]
-                        ),
-                        "procurement_cost_diesel": float(
-                            request.POST.getlist("costs-procurement_cost_diesel")[idx]
-                        ),
-                        "cost_escalation": float(
-                            request.POST.getlist("costs-cost_escalation_bus")[idx]
-                        )
-                        / 100,
+                vehicle_values = [
+                    {
+                        name: float(request.POST.getlist(f"costs-{name}")[idx]) * scale
+                        for name, scale in VEHICLE_TCO_PARAMETERS.items()
                     }
-                    vehicle_type.save(update_fields=["tco_parameters"])
-                    battery_type = vehicle_type.battery_type
-                    if battery_type is not None:
-                        battery_type.tco_parameters = {
-                            "useful_life": int(
-                                request.POST.getlist("costs-useful_life_battery")[idx]
-                            ),
-                            "procurement_cost": float(
-                                request.POST.getlist("costs-procurement_cost_battery")[idx]
-                            ),
-                            "cost_escalation": float(
-                                request.POST.getlist("costs-cost_escalation_battery")[idx]
-                            )
-                            / 100,
-                        }
-                        battery_type.save(update_fields=["tco_parameters"])
-                    else:
-                        logger.warning(f"VehicleType {vehicle_type.name} has no associated battery")
-
+                    for idx in range(len(context["vehicle_types"]))
+                ]
+                store_tco_parameters(
+                    self.scenario, context["vehicle_types"], scenario_values, vehicle_values
+                )
             case _:
                 raise NotImplementedError(f"Mode {form.cleaned_data['input_mode']}")
         return redirect(reverse(self.success_name, args=[kwargs["task_id"]]))

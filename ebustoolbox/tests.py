@@ -1504,6 +1504,34 @@ class EflipsImpactParameterTest(TestCase):
         depot = ChargingPointType.objects.get(scenario=self.scenario, name_short="DCS")
         self.assertEqual(depot.tco_parameters["useful_life"], 20)
 
+    def test_no_input_on_the_costs_page_stores_the_form_defaults(self):
+        from .forms import ManualTcoForm
+        from .views import store_default_tco_parameters
+
+        initial = {name: field.initial for name, field in ManualTcoForm.base_fields.items()}
+        store_default_tco_parameters(self.scenario)
+        tasks.ensure_charging_point_types(self.scenario)
+
+        self.battery_type.refresh_from_db()
+        self.assertEqual(
+            self.battery_type.tco_parameters["procurement_cost"],
+            initial["procurement_cost_battery"],
+        )
+        self.assertGreater(self.battery_type.tco_parameters["procurement_cost"], 0)
+        self.scenario.refresh_from_db()
+        self.assertEqual(self.scenario.tco_parameters["insurance"], initial["insurance"])
+        self.assertEqual(
+            self.scenario.tco_parameters["cost_escalation_rate"]["general"],
+            initial["pef_general"],
+        )
+        for name_short, kind in (("DCS", "depot"), ("OCS", "opp")):
+            cpt = ChargingPointType.objects.get(scenario=self.scenario, name_short=name_short)
+            self.assertEqual(
+                cpt.tco_parameters["procurement_cost"],
+                initial[f"procurement_cost_chargepoint_{kind}"],
+            )
+            self.assertGreater(cpt.tco_parameters["procurement_cost"], 0)
+
     def test_lca_parameters_follow_eflips_model_and_the_tco(self):
         self.vehicle_type.tco_parameters["average_electricity_consumption"] = 1.3
         self.vehicle_type.save()
