@@ -1639,3 +1639,92 @@ class EflipsImpactParameterTest(TestCase):
         self.assertEqual(limited.amount_charging_places, 5)
         unused.refresh_from_db()
         self.assertIsNone(unused.amount_charging_places)
+
+
+class EflipsModelSchemaTestCase(TransactionTestCase):
+    """The Django models own the tables that eflips-model maps, and eflips-depot and the
+    eflips-ingest ingesters read and write them directly. Check the migrated schema against the
+    installed eflips-model, so that an eflips-model update that adds or changes a column fails
+    here instead of inside a simulation."""
+
+    @staticmethod
+    def _kind(column_type) -> str:
+        """A coarse, comparable category of a column type (reflected or declared)."""
+        import geoalchemy2
+        import sqlalchemy as sa
+        from sqlalchemy.dialects import postgresql
+
+        if isinstance(column_type, geoalchemy2.types._GISType):
+            return "geometry"
+        if isinstance(column_type, (postgresql.JSONB, sa.JSON)):
+            return "json"
+        if isinstance(column_type, sa.ARRAY):
+            # Reflection does not report the number of dimensions
+            return "array"
+        if isinstance(column_type, sa.Boolean):
+            return "bool"
+        if isinstance(column_type, (sa.Interval, postgresql.INTERVAL)):
+            return "interval"
+        if isinstance(column_type, sa.DateTime):
+            return "datetime"
+        if isinstance(column_type, sa.Uuid):
+            return "uuid"
+        if isinstance(column_type, sa.Integer):
+            return "int"
+        if isinstance(column_type, (sa.Float, sa.Numeric)):
+            return "float"
+        # eflips-model's enums are stored as their names in Django's varchar columns
+        if isinstance(column_type, (sa.String, sa.Text, sa.Enum)):
+            return "text"
+        return type(column_type).__name__
+
+    def test_schema_matches_eflips_model(self):
+        import eflips.model
+        import sqlalchemy as sa
+
+        engine = sa.create_engine(tasks.create_db_url())
+        try:
+            inspector = sa.inspect(engine)
+            db_tables = set(inspector.get_table_names())
+            problems = []
+            for table in eflips.model.Base.metadata.sorted_tables:
+                if table.name not in db_tables:
+                    problems.append(f"missing table {table.name}")
+                    continue
+                db_columns = {c["name"]: c for c in inspector.get_columns(table.name)}
+                for column in table.columns:
+                    db_column = db_columns.get(column.name)
+                    if db_column is None:
+                        problems.append(f"missing column {table.name}.{column.name}")
+                        continue
+                    eflips_kind = self._kind(column.type)
+                    db_kind = self._kind(db_column["type"])
+                    if eflips_kind != db_kind:
+                        problems.append(
+                            f"{table.name}.{column.name} is {db_kind} ({db_column['type']}), "
+                            f"eflips-model expects {eflips_kind} ({column.type})"
+                        )
+                    if (
+                        column.nullable
+                        and not column.primary_key
+                        and not db_column["nullable"]
+                        and db_column.get("default") is None
+                    ):
+                        problems.append(
+                            f"{table.name}.{column.name} is NOT NULL without a database default, "
+                            "but eflips-model may leave it empty"
+                        )
+                # eflips-model does not know Django-only columns, so it cannot fill them
+                for name, db_column in db_columns.items():
+                    if (
+                        name not in table.columns
+                        and not db_column["nullable"]
+                        and db_column.get("default") is None
+                    ):
+                        problems.append(
+                            f"{table.name}.{name} exists only in Django and is NOT NULL without a "
+                            "database default, so rows written by eflips-model cannot be inserted"
+                        )
+        finally:
+            engine.dispose()
+        self.assertEqual(problems, [], "\n".join(problems))

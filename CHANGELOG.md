@@ -20,6 +20,8 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- Update eflips-model to 11.5.0, eflips-depot to 4.20.5, eflips-eval to 1.11.0, eflips-ingest to 2.5.0 (from GitHub until it is on PyPI), eflips-impact to 2.1.2, and with them eflips-opt 2.1.1 and eflips-schedule-rust 3.2.0. A new test checks the migrated database schema against the installed eflips-model
+
 - [(#292)](https://github.com/rl-institut/django-simba/pull/292)
 - Overall design update
 - Hide stations table by default for better UX

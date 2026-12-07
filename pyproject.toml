@@ -47,15 +47,17 @@ tqdm = "^4.66.1"
 charset-normalizer = "^3.4.2"
 django-widget-tweaks = "^1.5.0"
 
-eflips-depot = "^4.18.5"
-eflips-eval = "^1.7.3"
-eflips-ingest = "^2.2.0"
+eflips-depot = "^4.20.5"
+eflips-eval = "^1.11.0"
+# 2.5.0 (SIMBA_ELEVATION_URL) is merged but not on PyPI yet: its upload hit PyPI's temporary
+# upload freeze. Switch back to "^2.5.0" once it is released.
+eflips-ingest = { git = "https://github.com/mpm-tu-berlin/eflips-ingest.git", rev = "79895c9" }
 # A dependency of the packages above anyway, pinned because the Django models mirror its
-# tables: lca_parameters and the text chemistry column arrived in 11.2.0
-eflips-model = "^11.2.0"
+# tables (see ebustoolbox.tests.EflipsModelSchemaTestCase)
+eflips-model = "^11.5.0"
 gunicorn = "^23.0.0"
 whitenoise = "^6.11.0"
-eflips-impact = "^2.1.0"
+eflips-impact = "^2.1.2"
 
 [tool.poetry.group.dev]
 optional = true
