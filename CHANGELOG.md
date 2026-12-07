@@ -20,6 +20,7 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#424)](https://github.com/rl-institut/django-simba/pull/424)
 - Update eflips-model to 11.5.0, eflips-depot to 4.20.5, eflips-eval to 1.11.0, eflips-ingest to 2.5.0, eflips-impact to 2.1.2, and with them eflips-opt 2.1.1 and eflips-schedule-rust 3.2.0. A new test checks the migrated database schema against the installed eflips-model
 - **Breaking:** the elevation API's base URL is now set as `SIMBA_ELEVATION_URL` instead of `OPENELEVATION_URL`. eflips-ingest's importers read the same variable and ask django-simba's elevation API first; eflips-model reads `OPENELEVATION_URL` as an OpenElevation server, which this API is not
 
