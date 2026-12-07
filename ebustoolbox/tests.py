@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db.models import F
 from django.http import HttpRequest
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 
 import django.apps
 import core.deepcopy
@@ -454,6 +455,57 @@ class ScenarioTestCase(TestCase):
         self.assertGreater(instance_2.created, instance_1.created)
         self.assertIsNone(instance_1.finished)
         self.assertIsInstance(instance_1.simba_options, dict)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class DeleteScenarioTestCase(TestCase):
+    def setUp(self):
+        user_model = django.apps.apps.get_model("auth", "User")
+        self.manager = user_model.objects.create_user("manager", password="pw")
+        self.other = user_model.objects.create_user("other", password="pw")
+        self.staff = user_model.objects.create_user("staff", password="pw", is_staff=True)
+
+    def create_scenario(self, manager=None):
+        return Scenario.objects.create(
+            name="Delete me", task_id=get_unique_task_id(), manager=manager
+        )
+
+    def delete(self, scenario, user=None, method="post"):
+        if user is not None:
+            self.client.force_login(user)
+        url = reverse("simba:delete", kwargs={"task_id": scenario.task_id})
+        return getattr(self.client, method)(url)
+
+    def test_manager_can_delete(self):
+        scenario = self.create_scenario(self.manager)
+        response = self.delete(scenario, self.manager)
+        self.assertRedirects(response, reverse("simba:dashboard"), fetch_redirect_response=False)
+        self.assertFalse(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_other_user_cannot_delete(self):
+        scenario = self.create_scenario(self.manager)
+        self.assertEqual(self.delete(scenario, self.other).status_code, 403)
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_get_not_allowed(self):
+        scenario = self.create_scenario(self.manager)
+        self.assertEqual(self.delete(scenario, self.manager, method="get").status_code, 405)
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_anonymous_redirected_to_login(self):
+        scenario = self.create_scenario(self.manager)
+        response = self.delete(scenario)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith("/login/"))
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_unmanaged_scenario_only_staff(self):
+        scenario = self.create_scenario()
+        self.assertEqual(self.delete(scenario, self.other).status_code, 403)
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+        response = self.delete(scenario, self.staff)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Scenario.objects.filter(id=scenario.id).exists())
 
 
 class SimulationTestCase(TransactionTestCase):

@@ -2384,12 +2384,14 @@ def loadTester(request, task_id: str):
     return HttpResponse("wrong method")
 
 
+@login_required(login_url="/login/")
+@require_POST
 def delete_scenario(request, task_id):
-    if request.method != "POST":
-        return HttpResponse(status=405)  # method not allowed
     scenario = get_object_or_404(Scenario, task_id=task_id)
     if scenario.manager and scenario.manager != request.user:
         return HttpResponse(status=403)  # forbidden: only manager may delete scenario
+    if scenario.manager is None and not request.user.is_staff:
+        return HttpResponse(status=403)  # forbidden: only staff may delete unmanaged scenarios
     scenario.delete()
     return redirect(reverse("simba:dashboard"))
 

@@ -20,6 +20,11 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#412)](https://github.com/rl-institut/django-simba/issues/412)
+- Fix deleting scenarios from the dashboard outside Firefox (event.originalTarget is Firefox-only)
+- Warn that deleting an uploaded source also deletes all its variants
+- Deleting a scenario requires login and POST; scenarios without manager can only be deleted by staff
+
 - [(#144)](https://github.com/rl-institut/django-simba/issues/144)
 - Make file paths independent of the working directory (map styles folder, example and static files, MEDIA_ROOT)
 - get_static_file_path always returns the absolute path in the app static folder. Behaviour change: in production (DEBUG=False) the SimBA optimizer now uses default_optimizer.cfg instead of the built-in SimBA defaults, and the default example files are found

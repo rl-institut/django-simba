@@ -4572,6 +4572,10 @@ msgstr "Delete scenario"
 msgid "Szenario sicher löschen?"
 msgstr "Permanently delete scenario?"
 
+#: ebustoolbox/templates/ebustoolbox/dashboard.html:207
+msgid "Szenario sicher löschen? Alle Varianten dieses Szenarios werden ebenfalls gelöscht."
+msgstr "Permanently delete scenario? All its variants will be deleted as well."
+
 #: ebustoolbox/templates/ebustoolbox/filter_scenario.html:4
 msgid "WeBus - Simulationsfilter"
 msgstr "WeBus - Simulation Filter"
