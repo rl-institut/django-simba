@@ -20,6 +20,11 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#408)](https://github.com/rl-institut/django-simba/issues/408)
+- Retry failed requests of the result page charts (e.g. after a worker timeout) instead of leaving them empty until a page refresh
+- Wait for the statistics, SoC histogram and rotation table requests before marking the result page as loaded
+- Avoid NaN in the result statistics, which made the JSON response invalid
+
 - [(#407)](https://github.com/rl-institut/django-simba/issues/407)
 - Show the plot of critical rotations by distance in the results again
 - The dist_histogram endpoint (and its JSON export) now uses the language independent keys "not_critical" and "critical" instead of translated names; the template translates them

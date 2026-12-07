@@ -1073,7 +1073,8 @@ def get_stats(task_id: str) -> dict:
         "sum_energy"
     ]
 
-    average_consumption = total_energy_used / total_dist
+    # avoid NaN/inf, which JsonResponse would emit as invalid JSON
+    average_consumption = total_energy_used / total_dist if total_dist else 0.0
 
     # Query the Area table using SQLAlchemy
     all_areas = scenario.area_set.all()
@@ -1083,6 +1084,8 @@ def get_stats(task_id: str) -> dict:
 
     # Extract the 'power' column and find the maximum value
     peak_power_kw = prepared_data["power"].max()
+    if not np.isfinite(peak_power_kw):
+        peak_power_kw = 0.0
 
     resp = {
         "longest_rotation": longest_rot,

@@ -606,10 +606,23 @@
   //console.log("Simulation ID:", taskIdAvg);
   // TODO: Use appropriate task ids for plots, depending on which scenario type should be shown
 
+  // Fetch JSON data, retry on network errors and error responses (e.g. worker timeouts)
+  function fetchJson(url, retries = 2) {
+    return fetch(url).then(response => {
+      if (!response.ok) {
+        throw new Error(`${response.status} ${response.statusText}`);
+      }
+      return response.json();
+    }).catch(error => {
+      if (retries <= 0) {
+        throw error;
+      }
+      return new Promise(resolve => setTimeout(resolve, 1000)).then(() => fetchJson(url, retries - 1));
+    });
+  }
+
   function fetchAndRenderPieCharts() {
-    return fetch(`/simba/result/${taskIdAvg}/piecharts/`).then(
-      response => response.json()
-    ).then(data => {
+    return fetchJson(`/simba/result/${taskIdAvg}/piecharts/`).then(data => {
       const piecharts = {
         'critical_rotations': {
           'container': 'critRotChartContainer',
@@ -677,8 +690,7 @@
 
     function fetchAndRenderLineChart(chartName, chartId, titleText) {
 
-        return fetch(`/simba/result/${taskIdAvg}/${chartName}/`)
-        .then(response => response.json())
+        return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)
         .then(data => {
 
             const chart = echarts.init(document.getElementById(chartId));
@@ -797,12 +809,11 @@
         });
     }
   function fetchAndRenderDepotChart(chartName, chartId, titleText, depot_id) {
-        var data_fetch = ()=> fetch(`/simba/result/${taskIdAvg}/${chartName}/`);
+        var data_fetch = ()=> fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`);
     if (depot_id!=null){
-      data_fetch = ()=>fetch(`/simba/result/${taskIdAvg}/${chartName}/${depot_id}/`);
+      data_fetch = ()=>fetchJson(`/simba/result/${taskIdAvg}/${chartName}/${depot_id}/`);
     }
         return data_fetch()
-            .then(response => response.json())
             .then(responseData => {
                 const rawData = responseData.data;
                 const kpis = responseData.kpis;
@@ -1217,8 +1228,7 @@
       };
 
 
-  return fetch(`/simba/result/${taskIdAvg}/${chartName}/`)
-            .then(response => response.json())
+  return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)
             .then(data => {
 
                 const {
@@ -1411,8 +1421,7 @@
     }
 
     function fetchAndRenderGanttChartSOC(chartName, chartId, titleText) {
-        return fetch(`/simba/result/${taskIdAvg}/${chartName}/`)
-            .then(response => response.json())
+        return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)
             .then(data => {
 
                 const {
@@ -1669,8 +1678,7 @@
 
     function fetchAndRenderStats(chartName, chartId, titleText) {
 
-        fetch(`/simba/result/${taskIdAvg}/${chartName}/`)
-            .then(response => response.json())
+        return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)
             .then(data => {
                 document.getElementById('longest_rotation').textContent = data.longest_rotation;
                 document.getElementById('shortest_rotation').textContent = data.shortest_rotation;
@@ -1705,8 +1713,7 @@
             });
     };
     function fetchAndRenderStackedHistogram(chartName, chartId, titleText) {
-        return fetch(`/simba/result/${taskIdAvg}/${chartName}/`)
-            .then(response => response.json())
+        return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)
             .then(data => {
                 if (data.error) {
                     console.error("Error loading histogram data:", data.error);
@@ -1778,8 +1785,7 @@
             });
     }
     function fetchAndRenderHistogram(chartName, chartId, titleText) {
-      return fetch(`/simba/result/${taskIdAvg}/${chartName}/`)
-        .then(response => response.json())
+      return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)
         .then(data => {
           if (data.error) {
             console.error("Error loading histogram data:", data.error);
@@ -1828,8 +1834,7 @@
             .catch(error => console.error('Error fetching histogram data:', error));
     }
     function fetchAndRenderSoCHistogram(chartName, chartID) {
-        fetch(`/simba/result/${taskIdAvg}/${chartName}/`)  // Replace with the actual URL
-      .then((res) => res.json())
+        return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)  // Replace with the actual URL
       .then((result) => {
         const rawData = result.data;
 
@@ -1942,8 +1947,7 @@
     async function fetchAndRenderStackedBars(chartName, chartID, title, axisName, unit, digits) {
         const container = document.getElementById(chartID);
         if (!container) return;  // the chart is only rendered once there is a result
-        const res = await fetch(`/simba/result/${taskIdAvg}/${chartName}/`);
-        const result = await res.json();
+        const result = await fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`);
 
         // Mapping for translations
         const labelMapping = {
@@ -2059,8 +2063,7 @@
     function fetchAndRenderCumulativeChart(chartName, chartId, titleText) {
         const filterContainerId = "filterContainerCumulative";
 
-        return fetch(`/simba/result/${taskIdAvg}/${chartName}/`)
-            .then(response => response.json())
+        return fetchJson(`/simba/result/${taskIdAvg}/${chartName}/`)
             .then(data => {
                 const chartDom = document.getElementById(chartId);
                 const chart = echarts.init(chartDom);
@@ -2166,8 +2169,7 @@
     });
 
     function loadElectrifiedStations(taskId) {
-        return fetch(`/simba/result/${taskId}/electrified_stations/`)
-            .then(response => response.json())
+        return fetchJson(`/simba/result/${taskId}/electrified_stations/`)
             .then(result => {
                 electrifiedStationData = result.data || [];
                 const count = document.getElementById('electrifiedStationsCount');
@@ -2291,8 +2293,7 @@
     }
 
     function loadRotationTable(taskId) {
-        fetch(`/simba/result/${taskId}/rotation_table/`)
-            .then(response => response.json())
+        return fetchJson(`/simba/result/${taskId}/rotation_table/`)
             .then(data => {
                 rotationData = data;
                 renderTable(rotationData);
