@@ -20,6 +20,10 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#125)](https://github.com/rl-institut/django-simba/issues/125)
+- Run the Django tests in CI with Python 3.11, 3.12 and 3.13
+- Add legacy-cgi for Python 3.13, since coreapi (required by djangorestframework-mvt) imports the removed cgi module
+
 - [(#408)](https://github.com/rl-institut/django-simba/issues/408)
 - Retry failed requests of the result page charts (e.g. after a worker timeout) instead of leaving them empty until a page refresh
 - Wait for the statistics, SoC histogram and rotation table requests before marking the result page as loaded

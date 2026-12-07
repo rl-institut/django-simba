@@ -29,6 +29,8 @@ django-geojson = "^4.0.0"
 django-tailwind = "^3.8.0"
 djangorestframework = ">=3.14.0, <4.0.0"
 djangorestframework-mvt = ">=0.2.5, <1.0.0"
+# coreapi (required by djangorestframework-mvt) imports the cgi module removed in Python 3.13
+legacy-cgi = { version = "^2.6.4", python = ">=3.13" }
 
 
 celery = "^5.3.1"

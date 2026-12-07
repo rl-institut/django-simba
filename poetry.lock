@@ -2049,6 +2049,19 @@ files = [
 dev = ["black (>=22.0)", "isort (>=5.0)", "mypy (>=0.981)", "pytest (>=7.0)", "pytest-asyncio (>=0.25.0)", "pytest-cov (>=3.0)"]
 
 [[package]]
+name = "legacy-cgi"
+version = "2.6.4"
+description = "Fork of the standard library cgi and cgitb modules removed in Python 3.13"
+optional = false
+python-versions = ">=3.8"
+groups = ["main"]
+markers = "python_version == \"3.13\""
+files = [
+    {file = "legacy_cgi-2.6.4-py3-none-any.whl", hash = "sha256:7e235ce58bf1e25d1fc9b2d299015e4e2cd37305eccafec1e6bac3fc04b878cd"},
+    {file = "legacy_cgi-2.6.4.tar.gz", hash = "sha256:abb9dfc7835772f7c9317977c63253fd22a7484b5c9bbcdca60a29dcce97c577"},
+]
+
+[[package]]
 name = "lxml"
 version = "6.1.1"
 description = "Powerful and Pythonic XML processing library combining libxml2/libxslt with the ElementTree API."
@@ -4017,4 +4030,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11, <3.14"
-content-hash = "9584c906265972a8ec1451b1ee20c4932ca7d40d4c14ab1cc8af3820a7705e8e"
+content-hash = "2064034ca2a69bc66a93b807c5fcd108a4e615a1f78f2067c5f625505b0c359d"
