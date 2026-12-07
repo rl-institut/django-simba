@@ -265,11 +265,11 @@ class ManualTcoForm(forms.Form):
     useful_life_bus = forms.IntegerField(initial=14, min_value=0)  # years
     procurement_cost_bus = forms.IntegerField(initial=550000, min_value=0)  # €
     useful_life_battery = forms.IntegerField(initial=7, min_value=0)  # years
-    procurement_cost_battery = forms.FloatField(initial=0, min_value=0)  # €/kWh
-    useful_life_chargepoint_depot = forms.IntegerField(initial=7, min_value=0)  # years
-    procurement_cost_chargepoint_depot = forms.FloatField(initial=0, min_value=0)  # €
-    useful_life_chargepoint_opp = forms.IntegerField(initial=7, min_value=0)  # years
-    procurement_cost_chargepoint_opp = forms.FloatField(initial=0, min_value=0)  # €
+    procurement_cost_battery = forms.FloatField(initial=190, min_value=0)  # €/kWh
+    useful_life_chargepoint_depot = forms.IntegerField(initial=20, min_value=0)  # years
+    procurement_cost_chargepoint_depot = forms.FloatField(initial=100000, min_value=0)  # €
+    useful_life_chargepoint_opp = forms.IntegerField(initial=20, min_value=0)  # years
+    procurement_cost_chargepoint_opp = forms.FloatField(initial=100000, min_value=0)  # €
 
     # diesel comparison: non-changeable
     fuel_cost = forms.FloatField(initial=1.5)  # €/l
