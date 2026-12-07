@@ -20,6 +20,9 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#186)](https://github.com/rl-institut/django-simba/issues/186)
+- Remove the unreachable legacy MinimalMapengineView, its URL and its templates (minimal_mapengine.html, components/layer_box.html, components/layer_button.html in the root templates folder). The map in the results page uses the ebustoolbox templates
+
 - [(#410)](https://github.com/rl-institut/django-simba/issues/410)
 - Stations imported with the VDV and BVG-XML ingesters that are not electrified are no longer electrifiable by default, matching CSV uploads. Previously they showed up as "Automatisch" (optimizer stations) although no electrification is the default (also fixes #345)
 

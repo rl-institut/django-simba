@@ -12,8 +12,6 @@ from django.apps import apps
 from django.http import HttpRequest, response
 from django.template.exceptions import TemplateDoesNotExist
 from django.template.loader import render_to_string
-from django.views.generic import TemplateView
-from django_mapengine import views
 from django.utils.translation import gettext as _
 
 LookupFunctions = namedtuple("PopupData", ("data_fct", "chart_fct", "choropleth_fct"))
@@ -22,10 +20,6 @@ LookupFunctions = namedtuple("PopupData", ("data_fct", "chart_fct", "choropleth_
 #
 # from . import forms, map_config, popups, utils
 # from .results import calculations
-
-
-class MinimalMapengineView(TemplateView, views.MapEngineMixin):
-    template_name = "minimal_mapengine.html"
 
 
 def get_popup(request: HttpRequest, lookup: str, id: int) -> response.JsonResponse:  # noqa: ARG001
