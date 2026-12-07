@@ -43,27 +43,32 @@ CELERY_TASK_RESULT_EXPIRES can be used to define how long the results are stored
     git clone git@github.com:rl-institut/django-simba.git
     ```
 2. Install prerequisites
-    1. The currently suggested Python version is 3.11.*, it may work with other versions, but this is not tested.
+    1. The currently suggested Python version is 3.11.*, it may work with other versions (up to 3.13), but this is not tested.
     2. This software requires GDAL, which can be installed
          - on Linux via the system's package manager (e.g. `apt install gdal-bin` on Ubuntu)
          - on macOS via [Homebrew](https://brew.sh/) (`brew install gdal`)
          - on Windows via [OSGeo4W](https://trac.osgeo.org/osgeo4w/) (select the `gdal` package)
-    3. The software requires a PostgreSQL database with the PostGIS package.
-         - The software is found [here](https://www.postgresql.org/download/) and [here](https://postgis.net/documentation/getting_started/) or via your system's (or server's) package manager (e.g. `apt install postgis`)
-         - When the elevation_api is used postgis_raster is needed
-           - can be installed by connecting to your database and running
+    3. GNU gettext is needed to compile the translations (`compilemessages`)
+         - Linux: `apt install gettext`, macOS: `brew install gettext`, Windows: see the [Django docs](https://docs.djangoproject.com/en/5.2/topics/i18n/translation/#gettext-on-windows)
+    4. [Node.js](https://nodejs.org/) with npm is needed for the Tailwind CSS tooling (`python manage.py tailwind ...`).
+    5. The software requires a PostgreSQL database with the PostGIS package.
+         - The software is found [here](https://www.postgresql.org/download/) and [here](https://postgis.net/documentation/getting_started/) or via your system's (or server's) package manager (e.g. `apt install postgresql postgis`)
+         - The database user needs 'superuser' privileges: the migrations create the PostGIS extensions (including `postgis_raster`, used by the elevation API), and the tests create and delete test databases.
+         - Example for creating a user and a database (Linux):
            ```bash
-           create extension postgis_raster;
+           sudo -u postgres psql -c "CREATE ROLE simba LOGIN SUPERUSER PASSWORD 'YOUR_PASSWORD';"
+           sudo -u postgres psql -c "CREATE DATABASE simba OWNER simba;"
            ```
-         - The credentials for the database are set in `ebusdjango/settings.py` in the `DATABASES`variable. **SECURITY WARNING: Do not commit your passwords to GitHub!**
-         - In order to set up PostGIS, the user you created needs to have 'superuser' privileges.
-    4. The software can optionally use [backend for Celery](https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/index.html) to be available. Its address is set in the `CELERY_BROKER_URL` in the `.env` file.
+         - The credentials for the database are set via `DATABASE_URL` in the `.env` file (see below). **SECURITY WARNING: Do not commit your passwords to GitHub!**
+    6. [Redis](https://redis.io/) is recommended for caching and storing celery results (see [Redis](#redis)). On Linux: `apt install redis-server`, on macOS: `brew install redis`.
+    7. The software can optionally use a [backend for Celery](https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/index.html). Its address is set in the `CELERY_BROKER_URL` in the `.env` file. Without a broker, set `CELERY_TASK_ALWAYS_EAGER=True` and tasks run synchronously in the Django process.
+         - Redis can be used as broker (`CELERY_BROKER_URL=redis://127.0.0.1:6379`)
          - [rabbitmq](https://www.rabbitmq.com/) can be installed on ubuntu using `apt install rabbitmq-server`
-         - A user can be added using the following commands (or the guest user can bs used):
+         - A user can be added using the following commands (or the guest user can be used):
              1. `rabbitmqctl add_user $user $password`
              2. `rabbitmqctl set_permissions -p / $user ".*" ".*" ".*"`
-    5. Install [poetry](https://python-poetry.org/docs/#installation) for environment and dependency management.
-    6. The dependencies can be installed via
+    8. Install [poetry](https://python-poetry.org/docs/#installation) for environment and dependency management.
+    9. The dependencies can be installed via
         ```bash
         poetry install
         ```
@@ -71,41 +76,68 @@ CELERY_TASK_RESULT_EXPIRES can be used to define how long the results are stored
         ```bash
         poetry install --with dev
         ```
-    7. Django uses an .env file to read user specific data. This file has to be created by the user and is not shared through GitHub to make uploads of sensitive data impossible. Create a file named `.env` with the following input`
-   ````text
-     DJANGO_SECRET_KEY=INSERT_YOUR_KEY_HERE
-     DJANGO_DEBUG=True
-     # Replace with your own database info
-     DATABASE_URL=postgis://YOUR_DB_USERNAME:YOUR_PASSWORD@localhost/YOUR_DB_NAME
-     # Should the simulation run with eflips-depot. Development setting which will be set to True in stable Versions.
-     EFLIPS_USE=TRUE
-     # Redis backend url. This allows caching. Can be the same as the celery broker url but does not have to be
-     REDIS_URL=redis://127.0.0.1:6379
-     # Should celery be used synchronously? In this case no celery process and CELERY_BROKER_URL is needed.
-     CELERY_TASK_ALWAYS_EAGER=True
-     # CELERY_BROKER_URL=pyamqp://guest@localhost//
-     TILING_SERVICE_TOKEN=GET_YOUR_TOKEN_THROUGH_MAP_TILER
-     TILING_SERVICE_STYLE_ID=basic-v2
-     DJANGO_SETTINGS_MODULE=ebusdjango.settings
-     # If you are developing locally set this to true. It disables production security features.
-     DJANGO_LOCAL_DEVELOPMENT=True
-     # for elevation API usage
-     DJANGO_ELEVATION_TOKEN=YOUR_TOKEN_ELEVATION_TOKEN
-     OPENELEVATION_URL=http://127.0.0.1:8000/elevation_api/YOUR_TOKEN_ELEVATION_TOKEN
-     # If no admin user exists in the database, one will be autogenerated with this password
-      DJANGO_ADMIN_PASSWORD=SOME_ADMIN_PASSWORD
-     ````
+3. Django uses an .env file to read user specific data. This file has to be created by the user and is not shared through GitHub to make uploads of sensitive data impossible. Create a file named `.env` in the repository root with the following input:
+    ```text
+    DJANGO_SECRET_KEY=INSERT_YOUR_KEY_HERE
+    DJANGO_DEBUG=True
+    DJANGO_SETTINGS_MODULE=ebusdjango.settings
+    # If you are developing locally set this to true. It disables production security features (HTTPS redirect, secure cookies, HSTS).
+    DJANGO_LOCAL_DEVELOPMENT=True
+    # Replace with your own database info
+    DATABASE_URL=postgis://YOUR_DB_USERNAME:YOUR_PASSWORD@localhost/YOUR_DB_NAME
+    # If no admin user exists in the database, the first `migrate` creates the user "admin" with this password
+    DJANGO_ADMIN_PASSWORD=SOME_ADMIN_PASSWORD
+    # Redis backend url. This allows caching. Can be the same as the celery broker url but does not have to be
+    REDIS_URL=redis://127.0.0.1:6379
+    CELERY_RESULT_BACKEND=redis://127.0.0.1:6379
+    # Should celery be used synchronously? In this case no celery process and CELERY_BROKER_URL is needed.
+    CELERY_TASK_ALWAYS_EAGER=True
+    # CELERY_BROKER_URL=redis://127.0.0.1:6379
+    # Map base layer, see "MapTiler key" below
+    TILING_SERVICE_TOKEN=GET_YOUR_TOKEN_THROUGH_MAP_TILER
+    TILING_SERVICE_STYLE_ID=basic-v2
+    # Elevation API, see "Elevation data" below. The token is part of the URL and can be any random string.
+    DJANGO_ELEVATION_TOKEN=YOUR_ELEVATION_TOKEN
+    OPENELEVATION_URL=http://127.0.0.1:8000/elevation_api/YOUR_ELEVATION_TOKEN
+    # Used for links in emails
+    DJANGO_HOST_URL=http://127.0.0.1:8000
+    ```
+    A secret key can be generated with `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
 
-3. Set up django (inside the virtual environment)
-    1. Set up the database: `python manage.py migrate`
-    2. Create admin account: `python manage.py createsuperuser` **TODO: Is this necessary?**
+    **Note:** Environment variables of your shell take precedence over the `.env` file. If your shell exports e.g. `DATABASE_URL` or `DJANGO_SECRET_KEY` (for example for another project), these values are used instead of the ones in `.env`. Unset them before running Django, e.g. `env -u DATABASE_URL poetry run python manage.py runserver`.
+
+4. Set up django (run the commands inside the virtual environment, e.g. prefixed with `poetry run`)
+    1. Set up the database: `python manage.py migrate`. This also creates the user `admin` (password `DJANGO_ADMIN_PASSWORD`) and the default scenario with the default vehicle types. Further admin accounts can be added with `python manage.py createsuperuser`.
+    2. Load the consumption tables of the default vehicle types: `python manage.py load_consumption`
+    3. Compile the translations: `python manage.py compilemessages --ignore=.venv` (the `--ignore` skips the packages inside an in-project virtual environment)
+    4. Install the Tailwind dependencies: `python manage.py tailwind install`
+    5. Only when running with `DJANGO_DEBUG=False`: collect the static files with `python manage.py collectstatic`
+
+### MapTiler key
+The map base layer is loaded from [MapTiler](https://www.maptiler.com/). Without a key, the maps work, but show no background map.
+1. Create a (free) account at [cloud.maptiler.com](https://cloud.maptiler.com/) and copy your key from "API keys".
+2. Set the key in `.env`:
+    ```text
+    TILING_SERVICE_TOKEN=YOUR_MAPTILER_KEY
+    TILING_SERVICE_STYLE_ID=basic-v2
+    ```
+   `TILING_SERVICE_STYLE_ID` selects the [map style](https://cloud.maptiler.com/maps/) (e.g. `basic-v2`, `streets-v2`).
+3. Restart the Django server (and the celery worker, if used). The key is only read on startup; neither migrations nor `collectstatic` are needed.
+   - With docker compose, the `.env` file is mounted into the container, so `docker compose restart web` is enough.
+   - When using docker without compose, the `.env` file is copied into the image during the build, so the image has to be rebuilt.
+
+### Elevation data
+When a schedule is uploaded, the elevations of the stations are looked up via the elevation API under `OPENELEVATION_URL`. This API is served by django-simba itself, so `OPENELEVATION_URL` has to point to the address of the running server and contain the `DJANGO_ELEVATION_TOKEN`.
+- On the first lookup, the digital elevation model DGM200 of the [BKG](https://gdz.bkg.bund.de/) (about 24 MB) is downloaded to `MEDIA_ROOT` and imported into the database. This may take a few seconds. Later lookups use the database.
+- The source can be changed with `ELEVATION_SOURCE_URL`. It has to be a gridascii zip containing `dgm200.utm32s.gridascii/dgm200/dgm200_utm32s.asc` and `.prj`. The default is the 2020 release, since newer releases are only available as GeoTIFF.
+- To import the data again, delete the downloaded files in `MEDIA_ROOT` and the stored raster, e.g. via `python manage.py shell -c "from elevation_api.models import Elevation; Elevation.objects.all().delete()"`, and restart the server.
+- The API can be tested in the browser: `http://127.0.0.1:8000/elevation_api/YOUR_ELEVATION_TOKEN/api/v1/lookup/?locations=52.5219,13.4132|48.1374,11.5755`
 
 ## Running
-1. Only if `.env`has a celery broker listed, start a celery worker (in another terminal): `celery -A ebusdjango worker -l info`
+1. Only if `.env` has a celery broker listed (and `CELERY_TASK_ALWAYS_EAGER=False`), start a celery worker (in another terminal): `celery -A ebusdjango worker -l info`
     - on macOS `OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES` before the command may be necessary
-2. Run the server: `python manage.py runserver`
-3. For the design, Tailwind is used. Therefore, styles have to be compiled with `python manage.py tailwind start`. While developing and changing designs, this should run parallel to Django. Later, it might have to be called once to generate styles.
-
+2. Run the server: `python manage.py runserver`. The website is available under http://127.0.0.1:8000/
+3. For the design, Tailwind is used. The compiled styles (`tailwind_theme/static/css/dist/styles.css`) are part of the repository. When changing designs, run `python manage.py tailwind start` in parallel to Django to recompile the styles on every change. `python manage.py tailwind build` creates a minified version for production.
 
 ## Development
 For development dependencies can be installed via

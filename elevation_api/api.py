@@ -29,10 +29,12 @@ def get_and_set_sources():
     if german_raster is not None:
         return german_raster
 
-    ele, created = Elevation.objects.get_or_create(name="Germany")
-    if not created:
+    # Only use stored rasters. A row without raster (e.g. left behind by an older failed
+    # download) is treated as missing and gets overwritten below.
+    ele = Elevation.objects.filter(name="Germany", raster__isnull=False).first()
+    if ele is not None:
         german_raster = ele.raster
-        return ele.raster
+        return german_raster
 
     # Get the directory of the script
     # Create the full path for the extraction location
@@ -73,10 +75,14 @@ def get_and_set_sources():
     # dest_code = 4326
     # projection_transformer = get_transformer(prj_file_path, dest_code)
     rast = GDALRaster(data_file, write=True)
-    ele.raster = rast
-    ele.save()
+    # Create the row only once the raster exists, so a failed download leaves nothing behind.
+    ele, _ = Elevation.objects.update_or_create(name="Germany", defaults={"raster": rast})
+    # Saving transforms the raster into the field's SRID (WGS84) only in the database. The
+    # in-memory raster keeps the source projection (UTM), so lookups by lat/lon would fail.
+    # Reload it from the database to use the transformed raster.
+    ele.refresh_from_db(fields=["raster"])
     german_raster = ele.raster
-    return rast
+    return german_raster
 
 
 def pixelToMap(gt, pos) -> Tuple[float, float]:
