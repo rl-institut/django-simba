@@ -1,314 +1,251 @@
-## Development Updates
-### SOURCE_FILE Scenarios
-A new Scenario Type has been introduced, called SOURCE_FILE. After uploading a source, the source is deepcopied, and inserted as a parent of the SOURCE scenario. This happens after functions which fix zero duration or zero distance trips and creating opp stations at depots when needed. This source_file scenario should never be mutated. The SOURCE scenario is now mutable by a filter_scenario view, which permanently removes rotations/stations/lines. This is only possible as long as there are no other children of this scenario.
+# WeBus (django-simba)
 
-### Data Scenarios
-How to create public data scenarios.
-Admins can now easily add Scenarios which can be selected by users to run a scenarios without uploading data.
-Steps
-1. Login as Superuser
-2a. Upload a Scenarios using the standard way/trips.html OR
-2b. Upload a Scenarios using the scenario_tee import
-    - If the tree does not contain a Mutation-Scenario create one
-        - Create a variant using the "Szenarien" Tab. Click on "Variante Erstellen" filter it the way you like using the wizards "Simulationsfilter"
-3. Go to the admin panel, select the created mutation scenario and make the scenario a PUBLIC_DATA scenario
+## What does it do?
 
-### Admin Panel
-Most Models have been added to the scenario panel.
-If you search for a specific item a query can be added to the model url,
-```
-vehicletype/?battery_capacity__gte=500&name__contains=MyVehicleType
-```
+WeBus is a web platform for planning the electrification of bus systems. Users upload their schedule data, choose vehicle types and simulate the electric bus fleet. WeBus
 
-### Redis
-To allow caching, enable permanent celery results storage and use the same stack as production. Redis is very **recommended**.
-Install redis and use the following .env settings
+- checks whether the fleet can run with depot charging only, or whether opportunity charging on the route is needed. For opportunity charging, it electrifies as few terminal stops as possible.
+- optimizes the vehicle schedule to reduce the number of vehicles needed.
+- estimates the total cost of ownership, so scenarios can be compared.
+- shows the results in charts and on a map.
 
-``` .env
-REDIS_URL=redis://127.0.0.1:6379
-CELERY_BROKER_URL=redis://127.0.0.1:6379
-CELERY_RESULT_BACKEND='redis://127.0.0.1:6379'
-```
-
-This removes rabbitmq or other brokers from the necessary dependencies.
-REDIS_URL is used for caching and needs to be redis. If no REDIS_URL is supplied, caching will be skipped.
-CELERY_BROKER_URL is the broker which manages celery task management.
-CELERY_RESULT_BACKEND is used to store results.
-CELERY_TASK_RESULT_EXPIRES can be used to define how long the results are stored (in seconds). default is 1 day.
+The simulation uses [SimBA](https://github.com/rl-institut/SimBA) and [eFLIPS-Depot](https://github.com/mpm-tu-berlin/eflips-depot).
 
 ## Installation
+
+### Prerequisites
 
 1. Clone this git repository (or [download a specific release](https://github.com/rl-institut/django-simba/releases))
     ```bash
     git clone git@github.com:rl-institut/django-simba.git
     ```
-2. Install prerequisites
-    1. The currently suggested Python version is 3.11.*, it may work with other versions, but this is not tested.
-    2. This software requires GDAL, which can be installed
-         - on Linux via the system's package manager (e.g. `apt install gdal-bin` on Ubuntu)
-         - on macOS via [Homebrew](https://brew.sh/) (`brew install gdal`)
-         - on Windows via [OSGeo4W](https://trac.osgeo.org/osgeo4w/) (select the `gdal` package)
-    3. The software requires a PostgreSQL database with the PostGIS package.
-         - The software is found [here](https://www.postgresql.org/download/) and [here](https://postgis.net/documentation/getting_started/) or via your system's (or server's) package manager (e.g. `apt install postgis`)
-         - When the elevation_api is used postgis_raster is needed
-           - can be installed by connecting to your database and running
-           ```bash
-           create extension postgis_raster;
-           ```
-         - The credentials for the database are set in `ebusdjango/settings.py` in the `DATABASES`variable. **SECURITY WARNING: Do not commit your passwords to GitHub!**
-         - In order to set up PostGIS, the user you created needs to have 'superuser' privileges.
-    4. The software can optionally use [backend for Celery](https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/index.html) to be available. Its address is set in the `CELERY_BROKER_URL` in the `.env` file.
-         - [rabbitmq](https://www.rabbitmq.com/) can be installed on ubuntu using `apt install rabbitmq-server`
-         - A user can be added using the following commands (or the guest user can bs used):
-             1. `rabbitmqctl add_user $user $password`
-             2. `rabbitmqctl set_permissions -p / $user ".*" ".*" ".*"`
-    5. Install [poetry](https://python-poetry.org/docs/#installation) for environment and dependency management.
-    6. The dependencies can be installed via
-        ```bash
-        poetry install
-        ```
-       For developers, use
-        ```bash
-        poetry install --with dev
-        ```
-    7. Django uses an .env file to read user specific data. This file has to be created by the user and is not shared through GitHub to make uploads of sensitive data impossible. Create a file named `.env` with the following input`
-   ````text
-     DJANGO_SECRET_KEY=INSERT_YOUR_KEY_HERE
-     DJANGO_DEBUG=True
-     # Replace with your own database info
-     DATABASE_URL=postgis://YOUR_DB_USERNAME:YOUR_PASSWORD@localhost/YOUR_DB_NAME
-     # Should the simulation run with eflips-depot. Development setting which will be set to True in stable Versions.
-     EFLIPS_USE=TRUE
-     # Redis backend url. This allows caching. Can be the same as the celery broker url but does not have to be
-     REDIS_URL=redis://127.0.0.1:6379
-     # Should celery be used synchronously? In this case no celery process and CELERY_BROKER_URL is needed.
-     CELERY_TASK_ALWAYS_EAGER=True
-     # CELERY_BROKER_URL=pyamqp://guest@localhost//
-     TILING_SERVICE_TOKEN=GET_YOUR_TOKEN_THROUGH_MAP_TILER
-     TILING_SERVICE_STYLE_ID=basic-v2
-     DJANGO_SETTINGS_MODULE=ebusdjango.settings
-     # If you are developing locally set this to true. It disables production security features.
-     DJANGO_LOCAL_DEVELOPMENT=True
-     # for elevation API usage
-     DJANGO_ELEVATION_TOKEN=YOUR_TOKEN_ELEVATION_TOKEN
-     # Base URL of the elevation API incl. the token; also used by the eflips-ingest importers
-     SIMBA_ELEVATION_URL=http://127.0.0.1:8000/elevation_api/YOUR_TOKEN_ELEVATION_TOKEN
-     # If no admin user exists in the database, one will be autogenerated with this password
-      DJANGO_ADMIN_PASSWORD=SOME_ADMIN_PASSWORD
-     ````
+2. Python 3.11, 3.12 or 3.13
+3. GDAL
+    - Linux: via the system's package manager (e.g. `apt install gdal-bin` on Ubuntu)
+    - macOS: via [Homebrew](https://brew.sh/) (`brew install gdal`)
+    - Windows: via [OSGeo4W](https://trac.osgeo.org/osgeo4w/) (select the `gdal` package)
+4. GNU gettext, to compile the translations
+    - Linux: `apt install gettext`, macOS: `brew install gettext`, Windows: see the [Django docs](https://docs.djangoproject.com/en/5.2/topics/i18n/translation/#gettext-on-windows)
+5. [Node.js](https://nodejs.org/) with npm, for the Tailwind CSS tooling
+6. PostgreSQL with PostGIS
+    - Download [PostgreSQL](https://www.postgresql.org/download/) and [PostGIS](https://postgis.net/documentation/getting_started/), or use your system's package manager (e.g. `apt install postgresql postgis`)
+    - The database user needs superuser privileges: the migrations create the PostGIS extensions (including `postgis_raster`, used by the elevation API), and the tests create and delete test databases.
+    - Example for creating a user and a database (Linux):
+      ```bash
+      sudo -u postgres psql -c "CREATE ROLE simba LOGIN SUPERUSER PASSWORD 'YOUR_PASSWORD';"
+      sudo -u postgres psql -c "CREATE DATABASE simba OWNER simba;"
+      ```
+7. [Redis](https://redis.io/) (recommended), for caching and as Celery broker and result backend. Linux: `apt install redis-server`, macOS: `brew install redis`. Without Redis, caching is skipped.
+8. [poetry](https://python-poetry.org/docs/#installation)
+9. Install the dependencies:
+    ```bash
+    poetry install            # users
+    poetry install --with dev # developers
+    ```
 
-3. Set up django (inside the virtual environment)
-    1. Set up the database: `python manage.py migrate`
-    2. Create admin account: `python manage.py createsuperuser` **TODO: Is this necessary?**
+### Configuration (`.env`)
 
-## Running
-1. Only if `.env`has a celery broker listed, start a celery worker (in another terminal): `celery -A ebusdjango worker -l info`
-    - on macOS `OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES` before the command may be necessary
-2. Run the server: `python manage.py runserver`
-3. For the design, Tailwind is used. Therefore, styles have to be compiled with `python manage.py tailwind start`. While developing and changing designs, this should run parallel to Django. Later, it might have to be called once to generate styles.
-
-
-## Development
-For development dependencies can be installed via
-```bash
-poetry install --with dev
+Django reads its settings from a `.env` file in the repository root. It is not part of the repository. Create it with:
+```text
+DJANGO_SECRET_KEY=INSERT_YOUR_KEY_HERE
+DJANGO_DEBUG=True
+DJANGO_SETTINGS_MODULE=ebusdjango.settings
+# Set to True for local development. It disables production security features (HTTPS redirect, secure cookies, HSTS).
+DJANGO_LOCAL_DEVELOPMENT=True
+# Replace with your own database info
+DATABASE_URL=postgis://YOUR_DB_USERNAME:YOUR_PASSWORD@localhost/YOUR_DB_NAME
+# If no admin user exists in the database, the first `migrate` creates the user "admin" with this password
+DJANGO_ADMIN_PASSWORD=SOME_ADMIN_PASSWORD
+# Redis URL for caching. Can be the same as the Celery broker URL.
+REDIS_URL=redis://127.0.0.1:6379
+CELERY_RESULT_BACKEND=redis://127.0.0.1:6379
+# Run Celery tasks synchronously in the Django process. In this case, no Celery worker and no CELERY_BROKER_URL are needed.
+CELERY_TASK_ALWAYS_EAGER=True
+# CELERY_BROKER_URL=redis://127.0.0.1:6379
+# Map base layer, see "MapTiler key" below
+TILING_SERVICE_TOKEN=GET_YOUR_TOKEN_THROUGH_MAP_TILER
+TILING_SERVICE_STYLE_ID=basic-v2
+# Elevation API, see "Elevation data" below. The token is part of the URL and can be any random string.
+DJANGO_ELEVATION_TOKEN=YOUR_ELEVATION_TOKEN
+SIMBA_ELEVATION_URL=http://127.0.0.1:8000/elevation_api/YOUR_ELEVATION_TOKEN
+# Used for links in emails
+DJANGO_HOST_URL=http://127.0.0.1:8000
 ```
-To run tests your PostgreSQL user needs SUPERUSER rights to be able to create test databases and delete them. Furthermore, for testing with selenium chromedriver is needed. Resources can be found here [Latest Google Chrome and Chromedriver](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json). Chromedriver has to be added to PATH.
+- Generate a secret key with `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
+- **Do not commit passwords to GitHub.**
+- Environment variables of your shell take precedence over `.env`. If your shell exports e.g. `DATABASE_URL` or `DJANGO_SECRET_KEY` (for example for another project), unset them before running Django, e.g. `env -u DATABASE_URL poetry run python manage.py runserver`.
 
-## Setup and Recreation of Database
-During development, it might be necessary to delete the database and recreate it. The following instructions seem to work for Linux/Ubuntu
-go into terminal and log in as postgres superuser
+#### Celery
+With `CELERY_TASK_ALWAYS_EAGER=False`, tasks run in a separate Celery worker and need a [broker](https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/index.html), set in `CELERY_BROKER_URL`.
+- Redis: `CELERY_BROKER_URL=redis://127.0.0.1:6379`
+- [RabbitMQ](https://www.rabbitmq.com/): install with `apt install rabbitmq-server`. Use the guest user or add one:
+    ```bash
+    rabbitmqctl add_user $user $password
+    rabbitmqctl set_permissions -p / $user ".*" ".*" ".*"
+    ```
+
+`CELERY_TASK_RESULT_EXPIRES` sets how long results are stored, in seconds (default: 1 day).
+
+#### MapTiler key
+The map base layer is loaded from [MapTiler](https://www.maptiler.com/). Without a key, the maps show no background.
+1. Create a (free) account at [cloud.maptiler.com](https://cloud.maptiler.com/) and copy your key from "API keys".
+2. Set `TILING_SERVICE_TOKEN` in `.env`. `TILING_SERVICE_STYLE_ID` selects the [map style](https://cloud.maptiler.com/maps/) (e.g. `basic-v2`, `streets-v2`).
+3. Restart the Django server (and the Celery worker, if used). The key is only read on startup; neither migrations nor `collectstatic` are needed.
+    - With docker compose, `.env` is mounted into the container: `docker compose restart web` is enough.
+    - With docker without compose, `.env` is copied into the image during the build: rebuild the image.
+
+#### Elevation data
+When a schedule is uploaded, the elevations of the stations are looked up via the elevation API under `SIMBA_ELEVATION_URL`. This API is served by django-simba itself, so `SIMBA_ELEVATION_URL` has to point to the running server and contain the `DJANGO_ELEVATION_TOKEN`. The eflips-ingest importers read the same variable and ask this API first.
+- On the first lookup, the digital elevation model DGM200 of the [BKG](https://gdz.bkg.bund.de/) (about 24 MB) is downloaded to `MEDIA_ROOT` and imported into the database. This takes a few seconds.
+- The source can be changed with `ELEVATION_SOURCE_URL`. It has to be a gridascii zip containing `dgm200.utm32s.gridascii/dgm200/dgm200_utm32s.asc` and `.prj`. The default is the 2020 release, since newer releases are only available as GeoTIFF.
+- To import the data again, delete the downloaded files in `MEDIA_ROOT` and the stored raster, e.g. via `python manage.py shell -c "from elevation_api.models import Elevation; Elevation.objects.all().delete()"`, and restart the server.
+- Test the API in the browser: `http://127.0.0.1:8000/elevation_api/YOUR_ELEVATION_TOKEN/api/v1/lookup/?locations=52.5219,13.4132|48.1374,11.5755`
+
+### Set up Django
+Run the commands inside the virtual environment, e.g. prefixed with `poetry run`.
+1. Set up the database: `python manage.py migrate`. This also creates the user `admin` (password `DJANGO_ADMIN_PASSWORD`) and the default scenario with the default vehicle types. Add further admin accounts with `python manage.py createsuperuser`.
+2. Load the consumption tables of the default vehicle types: `python manage.py load_consumption`
+3. Compile the translations: `python manage.py compilemessages --ignore=.venv` (`--ignore` skips the packages inside an in-project virtual environment)
+4. Install the Tailwind dependencies: `python manage.py tailwind install`
+5. Only with `DJANGO_DEBUG=False`: collect the static files with `python manage.py collectstatic`
+
+### Installation with Docker
+Install [Docker](https://docs.docker.com/engine/install/). On Ubuntu, [uninstall old versions](https://docs.docker.com/engine/install/ubuntu/#uninstall-old-versions) first; if the repository install fails, [install from a package](https://docs.docker.com/engine/install/ubuntu/#install-from-a-package). On Windows, see [Docker Desktop with WSL](https://docs.docker.com/desktop/wsl/). Run all commands in the repository root.
+
+#### With docker compose
+Set the hosts in `.env` to the services in `docker-compose.yml`:
+```text
+DATABASE_URL=postgis://myprojectuser:1234@my-docker-postgres:5432/mydb
+CELERY_BROKER_URL=redis://my-docker-redis:6379/0
+DJANGO_LOCAL_DEVELOPMENT=True
+```
+Build and start the containers, including the database:
+```bash
+sudo docker compose up
+```
+django-simba is then available under http://127.0.0.1:8000/. The repository is mounted into the container, so changes in the source code and templates are applied live.
+
+- Stop and remove the containers: `sudo docker compose down`
+- Rebuild after dependency changes: `sudo docker compose up --build`
+- The database is stored in the volume `postgres_data` and kept when the containers are removed. List volumes with `sudo docker volume ls`, remove one (with the containers stopped) with `sudo docker volume rm VOLUME_ID`.
+
+#### Without compose
+No volume is used: the database is lost when the PostGIS container is removed.
+1. Create a network for PostgreSQL and Django:
+    ```bash
+    docker network create mynetwork
+    ```
+2. Run PostGIS in this network:
+    ```bash
+    sudo docker run --name my-docker-postgres -e POSTGRES_PASSWORD=1234 -e POSTGRES_USER=myprojectuser -e POSTGRES_DB=mydb -d --network=mynetwork postgis/postgis
+    ```
+3. In `.env`, use the container name as database host:
+    ```text
+    DATABASE_URL=postgis://myprojectuser:1234@my-docker-postgres:5432/mydb
+    ```
+4. Build the image. It uses the `.env` present at build time.
+    ```bash
+    sudo docker build -t django-simba .
+    ```
+5. Run it in the network (add `-d` to run it detached); stop it with `sudo docker stop CONTAINER_ID`:
+    ```bash
+    sudo docker run -p 8000:8000 --network=mynetwork django-simba
+    ```
+
+## Usage
+
+### Running
+1. Only if `CELERY_TASK_ALWAYS_EAGER=False`: start a Celery worker in another terminal: `celery -A ebusdjango worker -l info`
+    - On macOS, `OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES` before the command may be necessary.
+2. Run the server: `python manage.py runserver`. The website is available under http://127.0.0.1:8000/
+
+### Public data scenarios
+Admins can provide scenarios that users can run without uploading data.
+1. Log in as superuser.
+2. Upload a scenario, either the standard way (trips.html) or via the scenario tree import.
+    - If the tree does not contain a mutation scenario, create one: in the "Szenarien" tab, click "Variante Erstellen" and filter it with the "Simulationsfilter" wizard.
+3. In the admin panel, select the mutation scenario and make it a `PUBLIC_DATA` scenario.
+
+### Admin panel
+Most models are available in the admin panel. To filter, add a query to the model URL, e.g.
+```
+vehicletype/?battery_capacity__gte=500&name__contains=MyVehicleType
+```
+
+### Temperatures
+WeBus uses DWD data to help users choose a scenario temperature. It searches the weather station closest to the scenario centroid that has enough data, and compares the user input to its historical data.
+
+The data is not filled in automatically. Admins upload it via `/temperatures/import/`. The file is a zip with **hourly**, **historical** **air_temperature** data from the [DWD](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/air_temperature/historical/):
+```filesystem
+TU_Stundenwerte_Beschreibung_Stationen.txt
+stundenwerte_TU_00003_19500401_20110331_hist.zip
+...
+```
+Temperature fetching is cached if `REDIS_URL` is set.
+
+### Station search (`data_scrapers`)
+Finds bus stops by name, using a local database.
+- Admin areas from level 4 (Bundesland) to 8 (Gemeinden) for Germany are queried hierarchically. Each bus stop is related to the highest admin area found, up to level 8, since not every location is part of a level 8 area.
+- Map: `/data_scrapers/stations/map/?search_stations=S%2BU Alexanderplatz/Memhardstraße`
+- API (returns JSON): `/data_scrapers/stations/api/?search_stations=S%2BU Alexanderplatz/Memhardstraße`
+    - Separate multiple stations with `|`.
+    - `&filter=true` tries to identify each station uniquely (default: `false`). Examples:
+        - `?search_stations=Alexanderplatz` finds multiple Alexanderplatz stops in Germany.
+        - `?search_stations=Alexanderplatz&filter=true` finds no stop, since the found stops are too far apart.
+        - `?search_stations=S%2BU%20Alexanderplatz/Memhardstra%C3%9Fe|Alexanderplatz&filter=false` finds Memhardstraße and several Alexanderplatz stops in Germany.
+        - `?search_stations=S%2BU%20Alexanderplatz/Memhardstra%C3%9Fe|Alexanderplatz&filter=true` finds Memhardstraße and the Alexanderplatz stop next to it, since stops of one bus system are assumed to be close to each other.
+- Search features:
+    - Admin area names in the search term are used, up to level 8: `?search_stations=Berlin+Alexanderplatz` only finds the Alexanderplatz in Berlin.
+    - Fuzzy search with trigram similarity: `Alekanderplatz` finds stops called Alexanderplatz. Only the closest matches are returned.
+    - If no unique station is found, the stations found so far are used to search for one inside
+        - a buffered convex hull around them,
+        - the admin areas containing them.
+- Superusers can import and export the database via `/data_scrapers/stations/import/` and `/export/`. Import only works into empty `BusStation` and `AdminArea` tables.
+
+### Development
+
+#### Tests
+The PostgreSQL user needs superuser rights. The selenium tests need [chromedriver](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json) in `PATH`.
+
+#### Styles
+The design uses Tailwind. The compiled styles (`tailwind_theme/static/css/dist/styles.css`) are part of the repository. When changing designs, run `python manage.py tailwind start` in parallel to Django to recompile on every change. `python manage.py tailwind build` creates a minified version for production.
+
+#### Translations
+Text is marked with `gettext`. Create the translation files for all languages in the settings:
+```bash
+django-admin makemessages -a
+```
+Fill in `msgstr` in the `.po` files and compile them with `django-admin compilemessages`.
+
+#### Recreating the database (Linux)
 ```bash
 sudo -i -u postgres
-```
-Get into sql
-```bash
 psql -U postgres
 ```
-Drop the old database
-```bash
+```sql
 DROP DATABASE your_database;
-```
-Create new database
-```bash
 CREATE DATABASE your_database;
-```
-go into database via
-```bash
-\c mydb
-```
-or exit with \q and connect directly from normal terminal
-
-```bash
-psql -U postgres -d mydb
-```
-
-Define settings and install postgis and show installation worked
-
-```bash
+\c your_database
 CREATE EXTENSION IF NOT EXISTS postgis;
 SELECT PostGIS_version();
 ```
 
-## Loading a SQL dump
-
-A database dump can be used to fill the database.
-In your terminal navigate to the dump file ending with sql. If it is a text based dump use
+#### Loading a SQL dump
+For a text-based dump:
 ```bash
-psql -U YourProjectuser -h 127.0.0.1 YourDBName < DumpFileName.sql;
+psql -U YourProjectuser -h 127.0.0.1 YourDBName < DumpFileName.sql
 ```
-For some reason specifying the host seems to be needed on my machine. This has something to do how authentification seems to work.
+`-h 127.0.0.1` connects via TCP, which uses password authentication instead of peer authentication.
 
-## Docker install
+#### Scenario types
+After a source is uploaded, it is deep-copied and inserted as a `SOURCE_FILE` parent of the `SOURCE` scenario. This happens after zero-duration and zero-distance trips are fixed and opportunity charging stations at depots are created. The `SOURCE_FILE` scenario is never mutated. The `SOURCE` scenario can be changed by the `filter_scenario` view, which permanently removes rotations, stations and lines, as long as the scenario has no other children.
 
-To build a docker locally install docker using
-https://docs.docker.com/engine/install/
+## Support
 
-Make sure to not have other dockers installed
-https://docs.docker.com/engine/install/ubuntu/#uninstall-old-versions
+For questions, contact [ebus2030@rl-institut.de](mailto:ebus2030@rl-institut.de).
 
-For me only installing from package worked
-https://docs.docker.com/engine/install/ubuntu/#install-from-a-package
+## License
 
-wsl users can try following this
-https://docs.docker.com/desktop/wsl/
+This software is licensed under the MIT License, see [LICENSE](LICENSE).
 
-## Docker build and run
-Go into your django-simba root containing manage.py
-
-### With docker compose
-Make sure your .env file reflects the docker-compose.yml properties
-   ````text
-DATABASE_URL=postgis://myprojectuser:1234@my-docker-postgres:5432/mydb
-CELERY_BROKER_URL=redis://my-docker-redis:6379/0
-````
-When running locally for development some security settings need to be applied by setting in the .env file
-   ````text
-DJANGO_LOCAL_DEVELOPMENT=True
-````
-Navigate to your cloned repo of django-simba in a terminal.
-Now running the following line, builds and starts a docker container including creating a database
-```bash
-sudo docker compose up
-```
-After this django-simba will be available under http://127.0.0.1:8000/
-
-To stop containers and remove containers, networks, volumes, and images created by up, run
-```bash
-sudo docker compose down
-```
-The build has to be repeated if dependencies change. This can be fixed by rebuilding the docker or removing containers, volumes and images and running again
-```bash
-sudo docker compose up
-```
-Changes in the source code or templates are reflected live, even while running the docker container.
-
-### Using Docker without compose
-Create a network for your postgres and django-app to communicate
-```bash
- docker network create mynetwork
- ```
-Optional check your networks
-```bash
- sudo docker network ls
-  ```
-run a postgis instance in this network. Set your database according to your settings
-```bash
- sudo docker run --name my-docker-postgres -e POSTGRES_PASSWORD=1234 -e POSTGRES_USER=myprojectuser -e POSTGRES_DB=mydb -d --network=mynetwork postgis/postgis
-  ```
-
- Go into your Django .env file and make sure the host is the same as in the above db, e.g. my-docker-postgres. This replaces "localhost" in the database url, e.g.
-```bash
-DATABASE_URL=postgis://myprojectuser:1234@my-docker-postgres:5432/mydb
-  ```
-The .env used while building will define which configuration the dockerimage will use
-Build your Django-simba docker
-```bash
- sudo docker build -t django-simba .
-  ```
-run the created docker in this network and expose the port
-```bash
- sudo docker run -p 8000:8000 --network=mynetwork django-simba
-  ```
-Optional you can use the flag -d to start the container as detached. This means closing the terminal will NOT stop the container
-to stop the container
-```bash
- sudo docker stop CONTAINER_ID
- ```
-
-In the above options only docker compose uses a permanent storage for the database. By creating the volume postgres_data. In other words stopping the container and starting it again, the database will not have lost its data. At the same time, migrations have to respect the existing data as well.
-### Volumes can be checked using
-```bash
-sudo docker volume ls
-```
-
-or removed
-```bash
-sudo docker volume rm VOLUME_ID
-```
-but only if the docker is not running
-
-## data_scrapers
-### stations
-- Search function provided with local db.
-- Admin Areas from level 4 (Bundesland) to 8 (Gemeinden) for Germany are queried in a hierarchical manner
-- bus_stops are queried with a guaranteed relation to the highest found admin_level up to level 8. The admin area hierarchy in Germany is complicated. Not every location is part of an admin area of level 8. In these cases the highest found admin area is used
-- Introduces an API and map to find bus stops by name.
-    - /data_scrapers/stations/map/?search_stations=S%2BU Alexanderplatz/Memhardstraße
-    - /data_scrapers/stations/api/?search_stations=S%2BU Alexanderplatz/Memhardstraße
-    - the API returns the results as JSON
-    - if querying for multiple stations use '|' as delimiter
-    - the keyword query param '&filter=true' can be added to use filters, which try to uniquely identify the searched stations. Default is filter=false
-    - /data_scrapers/stations/api/?search_stations=Alexanderplatz
-        - finds multiple Alexanderplatz bus_stops around Germany
-    - /data_scrapers/stations/api/?search_stations=Alexanderplatz&filter=True
-        - finds no bus_stop since the found stations relate to different bus_stops, since the distance between each other is above a threshold
-          -/data_scrapers/stations/api/?search_stations=S%2BU%20Alexanderplatz/Memhardstra%C3%9Fe|Alexanderplatz&filter=false
-        - finds the station at Memhardstraße and several Alexanderplatz stops around Germany
-          -/data_scrapers/stations/api/?search_stations=S%2BU%20Alexanderplatz/Memhardstra%C3%9Fe|Alexanderplatz&filter=true
-            - Finds the stop at Memhardstraße. Since this station is uniquely identified Alexanderplatz is found as well, since it's assumed that stations of a bus system are located next to each other.
-    - Search Features:
-        - Checks for Admin area names inside of searched name up to admin_level 8
-            - /data_scrapers/stations/api/?search_stations=Berlin+Alexanderplatz
-            - will find only the Alexanderplatz which is in Berlin
-        - Fuzzy search with trigram similarity
-            - Alekanderplatz finds bus_stop around Germany called Alexanderplatz
-                - Only the closest matches of the fuzzy search are returned
-            - If no unique stations can be found, previously found stations are used and:
-                - a convex hull of found stations with a buffer zone is created. This area is checked for a uniquely identifiable station
-                - admin_areas which contain found stations are fuzzily searched for a uniquely identifiable station
-    - DB import and export are possible as superuser via /data_scrapers/stations/import/ and /export/
-        - import is only supported for empty tables of BusStation and AdminArea
-
-## Translation
-
-The website supports basic translation. Text is marked with get_text. To create translation files for all languages in the settings file run.
-```terminal
-django-admin makemessages -a
-```
-
-The translation becomes available when the msgstr inside these .po files is set and running
-```terminal
-django-admin compilemessages
-```
-
-## Temperatures
-The Website supports temperature statistics via DWD-data. Currently they are used in supporting the user deciding on a scenario temperature.
-The closest weatherstation in regards to the scenario centroid with sufficient data is searched. Found data is used to compare user input to historical data,
-but using temperature timeseries for simulation could be possible in the future.
-Data is NOT automatically filled into the db. Admins can upload temperature data to their liking via
-/temperatures/import/
-The expected fileformat is a zip containing  **hourly**, **historical** data of **air_temperature**
-found [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/air_temperature/historical/)
-```filesystem
-TU_Stundenwerte_Beschreibung_Stationen.txt
-stundenwerte_TU_00003_19500401_20110331_hist.zip
-stundenwerte_TU_00003_19500401_20110331_hist.zip
-...
-```
-Temperature fetching uses caching. This requires a REDIS_URL. If no REDIS_URL is given, caching should be skipped.
-
-## Image Licensing Notice
-Some visual assets in this project are licensed from Freepik under a Premium License.
-These assets are provided only for use within this project.
-They cannot be reused, redistributed, or modified outside of this context without obtaining a valid Freepik license.
+Some visual assets are licensed from Freepik under a Premium License. They may only be used within this project. They cannot be reused, redistributed or modified outside of it without a valid Freepik license.

@@ -5165,7 +5165,7 @@ msgstr ""
 "All locations from the blocking schedule where a bus stands for at least two "
 "minutes are considered terminal stops."
 
-#: ebustoolbox/templates/ebustoolbox/stations.html:196
+#: ebustoolbox/templates/ebustoolbox/stations.html:60
 msgid "Standardmäßig werden keine Endhaltestellen elektrifiziert."
 msgstr "By default, no terminal stops are electrified."
 
