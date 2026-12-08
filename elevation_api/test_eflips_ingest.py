@@ -4,7 +4,7 @@ import os
 from unittest import mock
 
 from django.conf import settings
-from django.test import LiveServerTestCase
+from django.test import LiveServerTestCase, override_settings
 from eflips.ingest.util import SIMBA_MAX_LOCATIONS_PER_REQUEST, get_altitudes_simba
 
 
@@ -16,6 +16,9 @@ def fake_elevation(lats, longs):
     return elevations, errors
 
 
+# The live server speaks plain HTTP. Without DJANGO_LOCAL_DEVELOPMENT (as in CI) the production
+# default SECURE_SSL_REDIRECT would redirect every request to https, which it cannot answer.
+@override_settings(SECURE_SSL_REDIRECT=False)
 class EflipsIngestElevationClientTest(LiveServerTestCase):
     def test_get_altitudes_simba(self):
         # More points than fit into one request, so that eflips-ingest sends two
