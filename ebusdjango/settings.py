@@ -42,10 +42,11 @@ DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "*"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=["http://127.0.0.1"])
 
-# Source to xyzascii zip of elevations
+# Source to gridascii zip of elevations (DGM200 by BKG). The "aktuell" release is only
+# available as GeoTIFF, so the latest gridascii release (2020) is used.
 ELEVATION_SOURCE_URL = env.str(
     "ELEVATION_SOURCE_URL",
-    "https://daten.gdz.bkg.bund.de/produkte/dgm/dgm200/aktuell/dgm200.utm32s.gridascii.zip",
+    "https://daten.gdz.bkg.bund.de/produkte/dgm/dgm200/2020/dgm200.utm32s.gridascii.zip",
 )
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = env.int(

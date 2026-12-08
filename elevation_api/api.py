@@ -29,10 +29,12 @@ def get_and_set_sources():
     if german_raster is not None:
         return german_raster
 
-    ele, created = Elevation.objects.get_or_create(name="Germany")
-    if not created:
+    # Only use stored rasters. A row without raster (e.g. left behind by an older failed
+    # download) is treated as missing and gets overwritten below.
+    ele = Elevation.objects.filter(name="Germany", raster__isnull=False).first()
+    if ele is not None:
         german_raster = ele.raster
-        return ele.raster
+        return german_raster
 
     # Get the directory of the script
     # Create the full path for the extraction location
@@ -58,9 +60,10 @@ def get_and_set_sources():
                     # Check if the target file is in the zip
                     source_path = "dgm200.utm32s.gridascii/dgm200/" + source_file
                     # Extract the specific file
-                    with thezip.open(source_path) as source, open(
-                        extract_path / source_file, "wb"
-                    ) as target:
+                    with (
+                        thezip.open(source_path) as source,
+                        open(extract_path / source_file, "wb") as target,
+                    ):
                         target.write(source.read())
                     logger.info(f"File '{source_file}' has been moved to: {extract_path}")
         except Exception as e:
@@ -73,10 +76,14 @@ def get_and_set_sources():
     # dest_code = 4326
     # projection_transformer = get_transformer(prj_file_path, dest_code)
     rast = GDALRaster(data_file, write=True)
-    ele.raster = rast
-    ele.save()
+    # Create the row only once the raster exists, so a failed download leaves nothing behind.
+    ele, _ = Elevation.objects.update_or_create(name="Germany", defaults={"raster": rast})
+    # Saving transforms the raster into the field's SRID (WGS84) only in the database. The
+    # in-memory raster keeps the source projection (UTM), so lookups by lat/lon would fail.
+    # Reload it from the database to use the transformed raster.
+    ele.refresh_from_db(fields=["raster"])
     german_raster = ele.raster
-    return rast
+    return german_raster
 
 
 def pixelToMap(gt, pos) -> Tuple[float, float]:
@@ -150,6 +157,15 @@ def get_elevation(lats: List[float], lons: List[float]) -> tuple[list[float], li
 def _get_elevation_interpolated(lats, lons, raster):
     nodata, relevant_x, relevant_y, xs, ys = get_relevant_pixels(lats, lons, raster)
 
+    # Coordinates outside of the raster have no data. This has to be checked explicitly: numpy would read negative
+    # indices (west or north of the raster) from the opposite edge and return a wrong elevation without error.
+    if (
+        min(relevant_x) < 0
+        or min(relevant_y) < 0
+        or max(relevant_x) >= raster.width
+        or max(relevant_y) >= raster.height
+    ):
+        raise NanValueException
     try:
         relevant_z = raster.bands[0].data()[(relevant_y, relevant_x)]
     except IndexError:
