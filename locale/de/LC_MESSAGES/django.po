@@ -3237,7 +3237,7 @@ msgid ""
 "an denen ein Bus mindestens zwei Minuten lang steht."
 msgstr ""
 
-#: ebustoolbox/templates/ebustoolbox/stations.html:196
+#: ebustoolbox/templates/ebustoolbox/stations.html:60
 msgid "Standardmäßig werden keine Endhaltestellen elektrifiziert."
 msgstr ""
 
