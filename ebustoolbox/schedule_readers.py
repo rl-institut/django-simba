@@ -870,7 +870,7 @@ def add_elevations(query: QuerySet):
     locations = query.values_list("geom", flat=True)
     locations_lat_lon = [f"{loc.y},{loc.x}" for loc in locations]
 
-    url = settings.OPENELEVATION_URL + "/api/v1/lookup/"
+    url = settings.SIMBA_ELEVATION_URL + "/api/v1/lookup/"
     param = {"locations": "|".join(locations_lat_lon)}
     response = requests.get(url, params=param)
     if response.status_code != 200:

@@ -67,7 +67,7 @@ TILING_SERVICE_TOKEN=GET_YOUR_TOKEN_THROUGH_MAP_TILER
 TILING_SERVICE_STYLE_ID=basic-v2
 # Elevation API, see "Elevation data" below. The token is part of the URL and can be any random string.
 DJANGO_ELEVATION_TOKEN=YOUR_ELEVATION_TOKEN
-OPENELEVATION_URL=http://127.0.0.1:8000/elevation_api/YOUR_ELEVATION_TOKEN
+SIMBA_ELEVATION_URL=http://127.0.0.1:8000/elevation_api/YOUR_ELEVATION_TOKEN
 # Used for links in emails
 DJANGO_HOST_URL=http://127.0.0.1:8000
 ```
@@ -95,7 +95,7 @@ The map base layer is loaded from [MapTiler](https://www.maptiler.com/). Without
     - With docker without compose, `.env` is copied into the image during the build: rebuild the image.
 
 #### Elevation data
-When a schedule is uploaded, the elevations of the stations are looked up via the elevation API under `OPENELEVATION_URL`. This API is served by django-simba itself, so `OPENELEVATION_URL` has to point to the running server and contain the `DJANGO_ELEVATION_TOKEN`.
+When a schedule is uploaded, the elevations of the stations are looked up via the elevation API under `SIMBA_ELEVATION_URL`. This API is served by django-simba itself, so `SIMBA_ELEVATION_URL` has to point to the running server and contain the `DJANGO_ELEVATION_TOKEN`. The eflips-ingest importers read the same variable and ask this API first.
 - On the first lookup, the digital elevation model DGM200 of the [BKG](https://gdz.bkg.bund.de/) (about 24 MB) is downloaded to `MEDIA_ROOT` and imported into the database. This takes a few seconds.
 - The source can be changed with `ELEVATION_SOURCE_URL`. It has to be a gridascii zip containing `dgm200.utm32s.gridascii/dgm200/dgm200_utm32s.asc` and `.prj`. The default is the 2020 release, since newer releases are only available as GeoTIFF.
 - To import the data again, delete the downloaded files in `MEDIA_ROOT` and the stored raster, e.g. via `python manage.py shell -c "from elevation_api.models import Elevation; Elevation.objects.all().delete()"`, and restart the server.
