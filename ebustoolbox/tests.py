@@ -9,6 +9,7 @@ from typing import Iterable
 import io
 import zipfile
 
+import numpy as np
 import pandas as pd
 from django.conf import settings
 from django.db.models import F
@@ -17,6 +18,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 from django.urls import reverse
 
 import django.apps
+from django.core.management import call_command
 import core.deepcopy
 
 # Create your tests here.
@@ -27,6 +29,8 @@ import sqlalchemy
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 from eflips.eval.output.prepare import power_and_occupancy
+from simba.ids import INCLINE, LEVEL_OF_LOADING, SPEED, T_AMB
+from simba.util import nd_interp
 
 from ebustoolbox.schedule_readers import SimbaScheduleReader, EflipsIngestScheduleReaderDummy
 from ebustoolbox.data import SqlAlchemyEngine, get_start_end_time
@@ -35,6 +39,7 @@ from core.models import Progress
 from .import_export import visit_all_scenario_queries, ScenarioJSONImporterExporter
 from . import tasks
 from .forms import UploadFileForm
+from .default_scenario import get_default_scenario, set_default_vehicle_types
 from .models import (
     BatteryType,
     ChargingPointType,
@@ -52,6 +57,7 @@ from .models import (
     Event,
     EventType,
     Consumption,
+    DefaultScenario,
     VehicleClass,
     EnumVoltageLevel,
     EnumChargeType,
@@ -947,6 +953,108 @@ class ConsumptionTestCase(TransactionTestCase):
         delta = 1e-9
         self.assertAlmostEqual(c.get_consumption((0 + delta, 30 - delta, 3 - delta)), 8)
         self.assertNotEqual(c.get_consumption((0 + delta, 30 - delta, 3 - delta)), 8)
+
+
+class DefaultConsumptionTablesTestCase(TransactionTestCase):
+    """The consumption tables load_consumption links to the default vehicle types"""
+
+    # TransactionTestCase: load_consumption resets the sequences with SQL that commits
+
+    BASE_NAMES = ("Minibus", "Midibus", "Solobus", "Gelenkbus")
+    EXAMPLES_DIR = Path(settings.BASE_DIR) / "ebustoolbox/static/ebustoolbox/examples"
+
+    def setUp(self):
+        self.scenario = get_default_scenario(DefaultScenario, Scenario).scenario
+        if not VehicleType.objects.filter(scenario=self.scenario).exists():
+            set_default_vehicle_types(django.apps.apps, self.scenario)
+        call_command("load_consumption")
+        self._tables = {}
+
+    def table(self, name) -> Consumption:
+        """The consumption table of the opportunity charging default vehicle type *name*"""
+        if name not in self._tables:
+            vt = VehicleType.objects.get(
+                scenario=self.scenario, name=name, opportunity_charging_capable=True
+            )
+            self._tables[name] = Consumption.objects.get(vehicle_class__vehicle_types=vt)
+        return self._tables[name]
+
+    def consumption(self, name, t_amb, speed=18):
+        point = {SPEED: speed, T_AMB: t_amb, INCLINE: 0, LEVEL_OF_LOADING: 0.5}
+        return float(np.squeeze(self.table(name).get_consumption(point)))
+
+    def test_tables_by_length_and_heating(self):
+        default_vts = VehicleType.objects.filter(scenario=self.scenario)
+        self.assertEqual(default_vts.count(), 16)
+        for vt in default_vts:
+            diesel = "zusatzheizung" in vt.name.lower()
+            path = self.EXAMPLES_DIR / (
+                f"{vt.length:.0f}m_consumption_ji2022_bvg"
+                f"{'_diesel_heating' if diesel else ''}.csv"
+            )
+            expected = pd.read_csv(path)["consumption_kwh_per_km"].tolist()
+            table = Consumption.objects.get(vehicle_class__vehicle_types=vt)
+            self.assertEqual(table.values, expected, f"{vt.name} has the wrong table")
+
+    def test_diesel_heating_lowers_cold_consumption(self):
+        """The diesel auxiliary heater takes over the electric heating below 20 °C (#415)"""
+        for name in self.BASE_NAMES:
+            diesel_name = f"{name}_Zusatzheizung"
+            with self.subTest(name=name):
+                for t_amb in (-10, 0, 10):
+                    plain = self.consumption(name, t_amb)
+                    diesel = self.consumption(diesel_name, t_amb)
+                    # Electric heating of 6.6 kW (Ji 2022) is 0.37 kWh/km at 18 km/h, uncalibrated
+                    self.assertGreater(plain - diesel, 0.3, f"{t_amb} °C")
+                # Cooling stays electric: equal from the table's first temperature above 20 °C
+                for t_amb in (22, 25, 30):
+                    self.assertAlmostEqual(
+                        self.consumption(name, t_amb), self.consumption(diesel_name, t_amb)
+                    )
+                # Between the table's 16 °C and 22 °C the diesel table is lower, never higher
+                self.assertLessEqual(self.consumption(diesel_name, 20), self.consumption(name, 20))
+
+    def test_consumption_over_temperature(self):
+        """The curve of the vehicles page: lowest in the mild range, rising to the cold (#411)"""
+        for name in self.BASE_NAMES + tuple(f"{n}_Zusatzheizung" for n in self.BASE_NAMES):
+            with self.subTest(name=name):
+                table = self.table(name)
+                curve = np.array(
+                    table.consumption_over_temperature(
+                        {SPEED: 18, INCLINE: 0, LEVEL_OF_LOADING: 0.5}
+                    )
+                )
+                temperatures, values = curve[:, 0], curve[:, 1]
+                table_temperatures = np.array(table.data_points)[:, 1]
+                # The curve covers exactly the table's temperatures, no extrapolation
+                self.assertEqual(temperatures[0], table_temperatures.min())
+                self.assertEqual(temperatures[-1], table_temperatures.max())
+                self.assertTrue(np.all(np.diff(temperatures) > 0))
+                coldest = temperatures[np.argmin(values)]
+                self.assertTrue(10 <= coldest <= 25, f"minimum at {coldest} °C")
+                # Rising toward the cold end without dips
+                cold_side = values[temperatures <= coldest]
+                self.assertTrue(np.all(np.diff(cold_side) <= 1e-9), cold_side)
+                self.assertGreater(values[0], 1.3 * values.min())
+                self.assertGreater(values[-1], values.min())
+
+    def test_lookup_like_simba(self):
+        """Tables on a regular grid are interpolated like SimBA does it in the simulation"""
+        table = self.table("Gelenkbus")
+        lookup_table = table.to_df()[table.columns + ["consumption_kwh_per_km"]].values.tolist()
+        for point in (
+            (0.0, -10.0, 0.5, 18.0),
+            (0.03, -17.0, 0.3, 18.2),
+            (-0.07, 37.5, 0.9, 7.0),
+            # Outside the table: clipped to its bounds
+            (0.0, -25.0, 0.5, 70.0),
+            (0.2, 45.0, 1.2, 3.0),
+        ):
+            with self.subTest(point=point):
+                self.assertAlmostEqual(
+                    float(np.squeeze(table.get_consumption(list(point)))),
+                    nd_interp(point, lookup_table),
+                )
 
 
 class TripTestCase(TestCase):

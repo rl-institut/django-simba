@@ -20,6 +20,13 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#415)](https://github.com/rl-institut/django-simba/issues/415)
+- Give the default vehicle types with diesel auxiliary heating (`*_Zusatzheizung`) their own consumption tables without the electric heating (at 18 km/h about 0.4 kWh/km less at 16 °C and 0.6 kWh/km less at -20 °C, equal from 22 °C on, since cooling stays electric), so that the diesel heating checkbox on the vehicles page changes the consumption. Before, they had the same table as the types without it. `load_consumption` links them by length and heating type; existing scenarios keep the tables they were created with
+
+- [(#411)](https://github.com/rl-institut/django-simba/issues/411)
+- Replace the consumption tables of the default vehicle types (7, 10, 12 and 18 m) with the Ji et al. (2022) regression for their masses, scaled to the measured consumption of BVG's articulated buses (the `JI2022_BVG_GN` table of eflips-x). The previous example tables overstated the winter consumption of the 12 m and 18 m buses about fourfold (e.g. 8.2 instead of 1.9 kWh/km for a 12 m bus at -12 °C and 18 km/h) and understated the 7 m bus in summer. `load_consumption` replaces the tables of the default scenario on the next start; existing scenarios keep the tables they were created with
+- Plot the consumption curve on the vehicles page over the temperature range of the vehicle type's table (-20 to 40 °C for the default types) instead of -10 to 35 °C, and interpolate tables on a regular grid multilinearly like SimBA's lookup in the simulation. The Delaunay interpolation used before split the grid cells arbitrarily and gave the curve dips and kinks
+
 - [(#125)](https://github.com/rl-institut/django-simba/issues/125)
 - Run the Django tests in CI with Python 3.11, 3.12 and 3.13
 - Add legacy-cgi for Python 3.13, since coreapi (required by djangorestframework-mvt) imports the removed cgi module
