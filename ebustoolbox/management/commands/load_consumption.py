@@ -12,11 +12,12 @@ class Command(BaseCommand):
     def handle(self, *args, **kwargs):
         reset_postgres_auto_increments(apps=[Scenario._meta.app_label])
         scenario = get_default_scenario(DefaultScenario, Scenario).scenario
+        examples_dir = Path(__file__).resolve().parents[2] / "static/ebustoolbox/examples"
         consumption_paths = {
-            7: "./ebustoolbox/static/ebustoolbox/examples/6m_consumption_sprinter_6m.csv",
-            10: "./ebustoolbox/static/ebustoolbox/examples/10m_consumption_lle_99.csv",
-            12: "./ebustoolbox/static/ebustoolbox/examples/12m_consumption_nor_bus.csv",
-            18: "./ebustoolbox/static/ebustoolbox/examples/18m_consumption_solaris_18m.csv",
+            7: examples_dir / "6m_consumption_sprinter_6m.csv",
+            10: examples_dir / "10m_consumption_lle_99.csv",
+            12: examples_dir / "12m_consumption_nor_bus.csv",
+            18: examples_dir / "18m_consumption_solaris_18m.csv",
         }
         default_vts = VehicleType.objects.filter(scenario=scenario)
         for length, path in consumption_paths.items():

@@ -163,24 +163,9 @@ def test_simba_consumption_simulation():
 
 
 if __name__ == "__main__":
-    # This script must be run with the project root directory as the working directory.
-    # Specifically, the "django_mapengine" folder must be in the working directory.
-    # TODO: Make this more robust. Like this, it is impossible to use the consumption simulation
-    # --- BUG ---
-    # The django-mapengine folder seems to be required to be in the working directory.
-    # This is not documented and should be fixed.
-    # Tracked in https://github.com/rl-institut/django-simba/issues/144
-    # --- BUG ---
-
     # Check if the EFLIPS_DATABASE_URL is set
     if "EFLIPS_DATABASE_URL" not in os.environ or os.environ["EFLIPS_DATABASE_URL"] == "":
         raise ValueError("EFLIPS_DATABASE_URL not set")
-
-    if not os.path.exists("django_mapengine"):
-        # outside of the Django project
-        raise ValueError(
-            "This script must be run with the project root directory as the working directory."
-        )
 
     # DISABLE TEST UNTIL UPDATED SQL FILES ARE PROVIDED
     warnings.warn("Django SimBA API Test skipped")

@@ -20,6 +20,44 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#125)](https://github.com/rl-institut/django-simba/issues/125)
+- Run the Django tests in CI with Python 3.11, 3.12 and 3.13
+- Add legacy-cgi for Python 3.13, since coreapi (required by djangorestframework-mvt) imports the removed cgi module
+
+- [(#408)](https://github.com/rl-institut/django-simba/issues/408)
+- Retry failed requests of the result page charts (e.g. after a worker timeout) instead of leaving them empty until a page refresh
+- Wait for the statistics, SoC histogram and rotation table requests before marking the result page as loaded
+- Avoid NaN in the result statistics, which made the JSON response invalid
+- Raise the gunicorn worker timeout to 120 s, configurable with GUNICORN_TIMEOUT
+
+- [(#407)](https://github.com/rl-institut/django-simba/issues/407)
+- Show the plot of critical rotations by distance in the results again
+- The dist_histogram endpoint (and its JSON export) now uses the language independent keys "not_critical" and "critical" instead of translated names; the template translates them
+
+- [(#186)](https://github.com/rl-institut/django-simba/issues/186)
+- Remove the unreachable legacy MinimalMapengineView, its URL and its templates (minimal_mapengine.html, components/layer_box.html, components/layer_button.html in the root templates folder). The map in the results page uses the ebustoolbox templates
+
+- [(#410)](https://github.com/rl-institut/django-simba/issues/410)
+- Stations imported with the VDV and BVG-XML ingesters that are not electrified are no longer electrifiable by default, matching CSV uploads. Previously they showed up as "Automatisch" (optimizer stations) although no electrification is the default (also fixes #345)
+
+- [(#412)](https://github.com/rl-institut/django-simba/issues/412)
+- Fix deleting scenarios from the dashboard outside Firefox (event.originalTarget is Firefox-only)
+- Warn that deleting an uploaded source also deletes all its variants
+- Deleting a scenario requires login and POST; scenarios without manager can only be deleted by staff
+
+- [(#144)](https://github.com/rl-institut/django-simba/issues/144)
+- Make file paths independent of the working directory (map styles folder, example and static files, MEDIA_ROOT)
+- get_static_file_path always returns the absolute path in the app static folder. Behaviour change: in production (DEBUG=False) the SimBA optimizer now uses default_optimizer.cfg instead of the built-in SimBA defaults, and the default example files are found
+- MEDIA_ROOT is now an absolute path relative to BASE_DIR, fixing zip downloads of scenarios
+
+- [(#406)](https://github.com/rl-institut/django-simba/issues/406)
+- Prefix DJANGO_HOST_URL with https:// if it has no scheme, so links in registration e-mails are clickable
+- Document DJANGO_HOST_URL and the EMAIL_* settings in the README
+
+- [(#240)](https://github.com/rl-institut/django-simba/issues/240)
+- Set the package license in pyproject.toml to MIT, matching LICENSE
+- Note the AGPL-3.0 dependencies in the License section of the README
+
 - [(#424)](https://github.com/rl-institut/django-simba/pull/424)
 - Update eflips-model to 11.5.0, eflips-depot to 4.20.5, eflips-eval to 1.11.0, eflips-ingest to 2.5.0, eflips-impact to 2.1.2, and with them eflips-opt 2.1.1 and eflips-schedule-rust 3.2.0. A new test checks the migrated database schema against the installed eflips-model
 - **Breaking:** the elevation API's base URL is now set as `SIMBA_ELEVATION_URL` instead of `OPENELEVATION_URL`. eflips-ingest's importers read the same variable and ask django-simba's elevation API first; eflips-model reads `OPENELEVATION_URL` as an OpenElevation server, which this API is not

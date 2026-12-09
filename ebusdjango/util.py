@@ -5,14 +5,8 @@ from charset_normalizer import from_path
 
 
 def get_static_file_path(package, path_from_static):
-    p = Path(settings.STATIC_URL, package, path_from_static)
-    if settings.DEBUG:
-        # use app static folder
-        if p.is_absolute():
-            # remove first slash
-            p = Path(str(p).lstrip("/"))
-        p = Path(settings.BASE_DIR, package, p)
-    return p
+    # use app static folder, independent of the working directory
+    return Path(settings.BASE_DIR, package, "static", package, path_from_static)
 
 
 def get_file_encoding(filepath: str | Path) -> str | None:

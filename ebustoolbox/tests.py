@@ -1,5 +1,9 @@
 import time
 from copy import copy
+from functools import partial
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
 from datetime import datetime, timedelta
 from typing import Iterable
 import io
@@ -10,6 +14,7 @@ from django.conf import settings
 from django.db.models import F
 from django.http import HttpRequest
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 
 import django.apps
 import core.deepcopy
@@ -18,11 +23,14 @@ import core.deepcopy
 from django.utils.dateparse import parse_datetime
 from django.utils.timezone import make_aware
 
+import sqlalchemy
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 from eflips.eval.output.prepare import power_and_occupancy
 
-from ebustoolbox.schedule_readers import SimbaScheduleReader
+from ebustoolbox.schedule_readers import SimbaScheduleReader, EflipsIngestScheduleReaderDummy
 from ebustoolbox.data import SqlAlchemyEngine, get_start_end_time
+from core.models import Progress
 
 from .import_export import visit_all_scenario_queries, ScenarioJSONImporterExporter
 from . import tasks
@@ -456,6 +464,89 @@ class ScenarioTestCase(TestCase):
         self.assertIsInstance(instance_1.simba_options, dict)
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
+class DeleteScenarioTestCase(TestCase):
+    def setUp(self):
+        user_model = django.apps.apps.get_model("auth", "User")
+        self.manager = user_model.objects.create_user("manager", password="pw")
+        self.other = user_model.objects.create_user("other", password="pw")
+        self.staff = user_model.objects.create_user("staff", password="pw", is_staff=True)
+
+    def create_scenario(self, manager=None):
+        return Scenario.objects.create(
+            name="Delete me", task_id=get_unique_task_id(), manager=manager
+        )
+
+    def delete(self, scenario, user=None, method="post"):
+        if user is not None:
+            self.client.force_login(user)
+        url = reverse("simba:delete", kwargs={"task_id": scenario.task_id})
+        return getattr(self.client, method)(url)
+
+    def test_manager_can_delete(self):
+        scenario = self.create_scenario(self.manager)
+        response = self.delete(scenario, self.manager)
+        self.assertRedirects(response, reverse("simba:dashboard"), fetch_redirect_response=False)
+        self.assertFalse(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_other_user_cannot_delete(self):
+        scenario = self.create_scenario(self.manager)
+        self.assertEqual(self.delete(scenario, self.other).status_code, 403)
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_get_not_allowed(self):
+        scenario = self.create_scenario(self.manager)
+        self.assertEqual(self.delete(scenario, self.manager, method="get").status_code, 405)
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_anonymous_redirected_to_login(self):
+        scenario = self.create_scenario(self.manager)
+        response = self.delete(scenario)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith("/login/"))
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+
+    def test_unmanaged_scenario_only_staff(self):
+        scenario = self.create_scenario()
+        self.assertEqual(self.delete(scenario, self.other).status_code, 403)
+        self.assertTrue(Scenario.objects.filter(id=scenario.id).exists())
+        response = self.delete(scenario, self.staff)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Scenario.objects.filter(id=scenario.id).exists())
+
+
+class EflipsIngestTestCase(TransactionTestCase):
+    def test_not_electrified_stations_are_not_electrifiable(self):
+        scenario = Scenario.objects.create(name="Ingest", task_id=get_unique_task_id())
+        progress = Progress.objects.create(task_id=get_unique_task_id(), scenario=scenario)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            random_text_file = Path(tmp_dir, "random.txt")
+            random_text_file.write_text("random text")
+            reader = EflipsIngestScheduleReaderDummy(
+                random_text_file=str(random_text_file),
+                name="Dummy",
+                depot_count=1,
+                line_count=2,
+                rotation_per_line=1,
+                opportunity_charging=True,
+                bus_type="SINGLE_DECKER",
+            )
+            reader.set_observer(progress)
+            # don't pool connections, so the test database can be dropped afterwards
+            no_pool_engine = partial(sqlalchemy.create_engine, poolclass=NullPool)
+            with (
+                patch("ebustoolbox.schedule_readers.create_engine", no_pool_engine),
+                patch("eflips.ingest.dummy.create_engine", no_pool_engine),
+            ):
+                assert reader.write_to_db(scenario.id), reader.get_errors()
+
+        stations = Station.objects.filter(scenario=scenario)
+        assert stations.filter(is_electrified=False).exists()
+        assert not stations.filter(is_electrified=False, is_electrifiable=True).exists()
+        # electrified stations keep is_electrifiable=True
+        assert stations.filter(is_electrified=True, is_electrifiable=True).exists()
+
+
 class SimulationTestCase(TransactionTestCase):
     def test_flex_band_off(self):
         django_scenario, simba_schedule, args = build_scenario()
@@ -638,7 +729,8 @@ class ConsumptionTestCase(TransactionTestCase):
             )
         # Add a temperature object
         temp = create_temperatures(django_scenario)
-        with self.assertLogs(logger="custom") as cm:
+        # capture debug logs, since no warning is expected here
+        with self.assertLogs(logger="custom", level="DEBUG") as cm:
             schedule, args = tasks.get_schedule_from_db(django_scenario)
             # Check if any log entry contains the substring
             self.assertFalse(
