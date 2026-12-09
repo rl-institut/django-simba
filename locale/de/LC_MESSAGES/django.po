@@ -1815,6 +1815,26 @@ msgstr ""
 msgid "Zur Interpolation von Verbräuchen verwendet"
 msgstr ""
 
+#: ebustoolbox/forms.py:83
+msgid "Täglich"
+msgstr ""
+
+#: ebustoolbox/forms.py:84
+msgid "Wöchentlich"
+msgstr ""
+
+#: ebustoolbox/forms.py:96
+#: ebustoolbox/templates/ebustoolbox/summary.html:127
+msgid "Wiederholung des Fahrplans"
+msgstr ""
+
+#: ebustoolbox/forms.py:98
+msgid ""
+"Die Depotsimulation wiederholt den Fahrplan, um einen eingeschwungenen "
+"Zustand zu erreichen. Vorausgewählt ist ein Vorschlag anhand der Dauer der "
+"Daten. Bei „Automatisch“ erkennt eFLIPS die Periode selbst."
+msgstr ""
+
 #: ebustoolbox/forms.py:173
 msgid "Dieselzusatzheizung"
 msgstr ""
@@ -3205,6 +3225,7 @@ msgstr ""
 msgid "Elektrifizieren"
 msgstr ""
 
+#: ebustoolbox/forms.py:82
 #: ebustoolbox/templates/ebustoolbox/stations.html:85
 #: ebustoolbox/templates/ebustoolbox/stations.html:460
 #: ebustoolbox/templates/ebustoolbox/stations.html:535

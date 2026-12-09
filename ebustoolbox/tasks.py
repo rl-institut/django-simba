@@ -2495,10 +2495,48 @@ def run_eflips(scenario, delete_existing_depot, progress) -> None:
     progress.save()
     simulate_scenario(
         scenario,
+        repetition_period=get_repetition_period(scenario),
         database_url=db_url,
         ignore_unstable_simulation=False,
         ignore_delayed_trips=False,
     )
+
+
+# A one-day schedule often runs past midnight, e.g. night trips or a service day from 3:00 to 3:00
+REPETITION_PERIOD_DAILY_MAX_SPAN = timedelta(hours=30)
+# A Monday-to-Sunday schedule spans a bit less than 7 days
+REPETITION_PERIOD_WEEKLY_MIN_SPAN = timedelta(days=6)
+
+
+def get_repetition_period(scenario: Scenario) -> timedelta | None:
+    """Repetition period of the vehicle schedules for eflips-depot.
+
+    Chosen on the filter page and stored as ``simba_options["repetition_period_days"]``.
+    None lets eflips-depot detect it from the duration of the schedule.
+    """
+    days = (scenario.simba_options or {}).get("repetition_period_days")
+    if days is None:
+        return None
+    return timedelta(days=days)
+
+
+def suggest_repetition_period_days(scenario: Scenario) -> int | None:
+    """Suggest the repetition period in days from the time span of the scenario's trips.
+
+    About a day suggests a daily, six days or more a weekly repetition. Anything else is left to
+    the autodetection of eflips-depot (None).
+    """
+    span = Trip.objects.filter(scenario=scenario).aggregate(
+        start=Min("departure_time"), end=Max("arrival_time")
+    )
+    if span["start"] is None:
+        return None
+    duration = span["end"] - span["start"]
+    if duration <= REPETITION_PERIOD_DAILY_MAX_SPAN:
+        return 1
+    if duration >= REPETITION_PERIOD_WEEKLY_MIN_SPAN:
+        return 7
+    return None
 
 
 def get_scaling_factor(scenario: Scenario) -> float:

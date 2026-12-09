@@ -77,9 +77,36 @@ class UploadFileForm(forms.Form):
     use_only_time = forms.BooleanField(initial=True, required=False)
 
 
+# Repetition period of the vehicle schedules in days for eflips-depot, "" for its autodetection
+REPETITION_PERIOD_CHOICES = [
+    ("", _("Automatisch")),
+    ("1", _("Täglich")),
+    ("7", _("Wöchentlich")),
+]
+
+
 class SimulationFilterForm(forms.Form):
     start = forms.DateTimeField()
     end = forms.DateTimeField()
+    repetition_period_days = forms.TypedChoiceField(
+        choices=REPETITION_PERIOD_CHOICES,
+        coerce=int,
+        empty_value=None,
+        required=False,
+        label=_("Wiederholung des Fahrplans"),
+        help_text=_(
+            "Die Depotsimulation wiederholt den Fahrplan, um einen eingeschwungenen Zustand zu "
+            "erreichen. Vorausgewählt ist ein Vorschlag anhand der Dauer der Daten. Bei "
+            "„Automatisch“ erkennt eFLIPS die Periode selbst."
+        ),
+        widget=forms.Select(
+            attrs={
+                "class": "block bg-white px-2 py-1.5 border-slate-400 rounded-md text-slate-800 "
+                "focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-0 "
+                "focus:border-emerald-400 sm:text-sm/6 cursor-pointer"
+            }
+        ),
+    )
     depot_select = forms.ModelMultipleChoiceField(
         queryset=Station.objects.none(),
         label="Depotauswahl",

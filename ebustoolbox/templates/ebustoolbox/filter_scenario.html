@@ -114,6 +114,13 @@ hx-trigger='load'
                            required>
                   </div>
                 </fieldset>
+                {% with field=simulation_parameters_form.repetition_period_days %}
+                <div class="flex items-center gap-4 pt-4">
+                  <label for="{{ field.id_for_label }}" class="text-slate-600">{{ field.label }}</label>
+                  {{ field }}
+                </div>
+                <span class="block mt-1 text-sm text-slate-500">{{ field.help_text }}</span>
+                {% endwith %}
               </time-select-section>
 
           <depot-select-section class="pb-2">
