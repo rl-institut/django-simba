@@ -3,7 +3,7 @@ from copy import copy
 from functools import partial
 from pathlib import Path
 import tempfile
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from datetime import datetime, timedelta
 from typing import Iterable
 import io
@@ -55,6 +55,7 @@ from .models import (
     VehicleClass,
     EnumVoltageLevel,
     EnumChargeType,
+    EnumScenarioType,
 )
 from .tasks import run_simba_scenario
 from .util import get_unique_task_id, validate_zip, ZipFileException
@@ -1820,3 +1821,145 @@ class EflipsModelSchemaTestCase(TransactionTestCase):
         finally:
             engine.dispose()
         self.assertEqual(problems, [], "\n".join(problems))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class RepetitionPeriodTestCase(TestCase):
+    """The repetition period of the schedules for eflips-depot, chosen on the filter page."""
+
+    def setUp(self):
+        self.source = Scenario.objects.create(
+            name="source", task_id=get_unique_task_id(), scenario_type=EnumScenarioType.SOURCE
+        )
+        self.mutation = Scenario.objects.create(
+            name="mutation",
+            task_id=get_unique_task_id(),
+            scenario_type=EnumScenarioType.MUTATION,
+            parent=self.source,
+            simba_options={"modes": "sim"},
+        )
+        vehicle_type = VehicleType.objects.create(
+            name="Bus",
+            scenario=self.source,
+            charging_curve=[[0.0, 150], [1.0, 150]],
+            opportunity_charging_capable=True,
+            battery_capacity=300,
+        )
+        self.rotation = Rotation.objects.create(
+            name="rotation", scenario=self.source, vehicle_type=vehicle_type
+        )
+        depot = Station.objects.create(
+            geom="POINT(0 0 0)",
+            name="Depot",
+            scenario=self.source,
+            charge_type=EnumChargeType.DEPOT,
+        )
+        terminus = Station.objects.create(
+            geom="POINT(1 1 1)", name="Terminus", scenario=self.source
+        )
+        self.route = Route.objects.create(
+            name="route",
+            scenario=self.source,
+            departure_station=depot,
+            arrival_station=terminus,
+            distance=1000,
+        )
+        self.start = make_aware(datetime(2025, 3, 3, 4, 0))
+
+    def add_trip(self, departure: datetime, arrival: datetime):
+        Trip.objects.create(
+            scenario=self.source,
+            rotation=self.rotation,
+            route=self.route,
+            departure_time=departure,
+            arrival_time=arrival,
+        )
+
+    def test_suggestion_from_the_span_of_the_trips(self):
+        self.assertIsNone(tasks.suggest_repetition_period_days(self.source))
+        # a one-day schedule with a night trip arriving after midnight
+        self.add_trip(self.start, self.start + timedelta(hours=1))
+        self.add_trip(self.start + timedelta(hours=23), self.start + timedelta(hours=25))
+        self.assertEqual(tasks.suggest_repetition_period_days(self.source), 1)
+        self.add_trip(self.start + timedelta(days=3), self.start + timedelta(days=3, hours=1))
+        self.assertIsNone(tasks.suggest_repetition_period_days(self.source))
+        # Monday 4:00 to the night from Sunday to Monday: a bit less than 7 days
+        self.add_trip(self.start + timedelta(days=6), self.start + timedelta(days=6, hours=22))
+        self.assertEqual(tasks.suggest_repetition_period_days(self.source), 7)
+
+    def test_run_eflips_passes_the_repetition_period(self):
+        cases = [
+            ({}, None),
+            ({"repetition_period_days": None}, None),
+            ({"repetition_period_days": 1}, timedelta(days=1)),
+            ({"repetition_period_days": 7}, timedelta(days=7)),
+        ]
+        for options, expected in cases:
+            with self.subTest(options=options):
+                self.mutation.simba_options = {"modes": "sim", **options}
+                with (
+                    patch("ebustoolbox.tasks.generate_optimal_depot_layout"),
+                    patch("ebustoolbox.tasks.simulate_scenario") as simulate,
+                ):
+                    tasks.run_eflips(
+                        self.mutation, delete_existing_depot=True, progress=MagicMock()
+                    )
+                simulate.assert_called_once()
+                self.assertEqual(simulate.call_args.kwargs["repetition_period"], expected)
+
+    def test_the_simulated_scenarios_take_the_choice_of_the_mutation(self):
+        self.add_trip(self.start, self.start + timedelta(hours=20))
+        self.mutation.simba_options["repetition_period_days"] = 1
+        self.mutation.save()
+        child = tasks.create_child_from_mutation(self.source, self.mutation)
+        self.assertEqual(tasks.get_repetition_period(child), timedelta(days=1))
+
+    def filter_url(self):
+        return reverse("simba:filter_scenario", args=[self.mutation.task_id])
+
+    def filter_data(self, repetition_period_days: str) -> dict:
+        end = self.start + timedelta(days=1)
+        return {
+            "start-date": self.start.date().isoformat(),
+            "start-time": self.start.time().isoformat(),
+            "end-date": end.date().isoformat(),
+            "end-time": end.time().isoformat(),
+            "repetition_period_days": repetition_period_days,
+        }
+
+    # render the page without a collected staticfiles manifest
+    @override_settings(
+        STORAGES={
+            **settings.STORAGES,
+            "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        }
+    )
+    def test_filter_page_preselects_the_suggestion_and_then_the_choice(self):
+        self.add_trip(self.start, self.start + timedelta(hours=20))
+        response = self.client.get(self.filter_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["simulation_parameters_form"]["repetition_period_days"].value(), 1
+        )
+        self.assertContains(response, '<option value="1" selected>', html=False)
+
+        self.mutation.simba_options["repetition_period_days"] = None
+        self.mutation.save()
+        response = self.client.get(self.filter_url())
+        self.assertIsNone(
+            response.context["simulation_parameters_form"]["repetition_period_days"].value()
+        )
+
+    def test_filter_page_stores_the_choice_on_the_mutation(self):
+        self.add_trip(self.start, self.start + timedelta(hours=20))
+        for value, expected in [("7", 7), ("", None)]:
+            with self.subTest(value=value):
+                response = self.client.post(self.filter_url(), self.filter_data(value))
+                self.assertRedirects(
+                    response,
+                    reverse("simba:vehicles", args=[self.mutation.task_id]),
+                    fetch_redirect_response=False,
+                )
+                self.mutation.refresh_from_db()
+                self.assertEqual(self.mutation.simba_options["repetition_period_days"], expected)
+                self.assertEqual(self.mutation.simba_options["modes"], "sim")

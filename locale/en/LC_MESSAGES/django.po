@@ -3650,6 +3650,29 @@ msgstr "Link SimBA-Trips with temperatures"
 msgid "Zur Interpolation von Verbräuchen verwendet"
 msgstr "Used for the interpolation of consumption"
 
+#: ebustoolbox/forms.py:83
+msgid "Täglich"
+msgstr "Daily"
+
+#: ebustoolbox/forms.py:84
+msgid "Wöchentlich"
+msgstr "Weekly"
+
+#: ebustoolbox/forms.py:96
+#: ebustoolbox/templates/ebustoolbox/summary.html:127
+msgid "Wiederholung des Fahrplans"
+msgstr "Schedule repetition"
+
+#: ebustoolbox/forms.py:98
+msgid ""
+"Die Depotsimulation wiederholt den Fahrplan, um einen eingeschwungenen "
+"Zustand zu erreichen. Vorausgewählt ist ein Vorschlag anhand der Dauer der "
+"Daten. Bei „Automatisch“ erkennt eFLIPS die Periode selbst."
+msgstr ""
+"The depot simulation repeats the schedule to reach a steady state. The "
+"preselection is suggested from the duration of the data. With “Automatic”, "
+"eFLIPS detects the period itself."
+
 #: ebustoolbox/forms.py:173
 msgid "Dieselzusatzheizung"
 msgstr "Auxiliary diesel heater"
@@ -5131,6 +5154,7 @@ msgstr "You can adjust the values of all selected stations"
 msgid "Elektrifizieren"
 msgstr "Electrify"
 
+#: ebustoolbox/forms.py:82
 #: ebustoolbox/templates/ebustoolbox/stations.html:85
 #: ebustoolbox/templates/ebustoolbox/stations.html:460
 #: ebustoolbox/templates/ebustoolbox/stations.html:535

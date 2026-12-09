@@ -624,12 +624,18 @@ class FilterView(ScenarioMixIn, TemplateView):
             initial_end_date = end_date
             initial_end_time = end_time
 
+            # Keep a previous choice, otherwise suggest one from the span of the trips
+            if "repetition_period_days" in scenario.simba_options:
+                repetition_period_days = scenario.simba_options["repetition_period_days"]
+            else:
+                repetition_period_days = tasks.suggest_repetition_period_days(scenario.parent)
             # SimulationFilterForm creates a filter for the scenario.parent data
             simulation_parameters_form = forms.SimulationFilterForm(
                 scenario=scenario,
                 initial={
                     "start": start,
                     "end": end,
+                    "repetition_period_days": repetition_period_days,
                 },
             )
         context |= {"min_date": start_date, "max_date": end_date}
@@ -680,6 +686,12 @@ class FilterView(ScenarioMixIn, TemplateView):
                 rot_exists = Rotation.objects.filter(scenario=self.scenario.parent).exists()
                 if rot_exists:
                     print("success")
+                    # Stored on the mutation, whose options win over the source's when the
+                    # simulated scenarios are created from it
+                    self.scenario.simba_options["repetition_period_days"] = form.cleaned_data[
+                        "repetition_period_days"
+                    ]
+                    self.scenario.save(update_fields=["simba_options"])
                     response = redirect(reverse(self.success_name, args=[self.scenario.task_id]))
                     return response
                 else:
@@ -1452,6 +1464,11 @@ class SummaryView(AuthorizedMixIn, TemplateView):
         context["sim_duration"] = (
             f"{german_weekdays[start.weekday()]} {start.strftime(_format)} - "
             f"{german_weekdays[end.weekday()]} {end.strftime(_format)}"
+        )
+        repetition_period_days = scenario.simba_options.get("repetition_period_days")
+        context["repetition_period"] = dict(forms.REPETITION_PERIOD_CHOICES).get(
+            "" if repetition_period_days is None else str(repetition_period_days),
+            repetition_period_days,
         )
         sim_temps = SimulationTemperatures.objects.get(scenario=scenario)
         context["temperature_average"] = sim_temps.temperature_average

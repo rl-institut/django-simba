@@ -20,6 +20,10 @@ Template:
 
 ## [x.x.x] - Unreleased
 ### Changed
+- [(#417)](https://github.com/rl-institut/django-simba/issues/417)
+- Choose the repetition period of the schedule for the depot simulation (automatic, daily or weekly) on the filter page. It is preselected from the time span of the trips (up to 30 hours: daily, at least 6 days: weekly, otherwise automatic) and shown in the summary
+- Pass the chosen repetition period to eflips-depot; automatic leaves the detection to eflips-depot as before
+
 - [(#125)](https://github.com/rl-institut/django-simba/issues/125)
 - Run the Django tests in CI with Python 3.11, 3.12 and 3.13
 - Add legacy-cgi for Python 3.13, since coreapi (required by djangorestframework-mvt) imports the removed cgi module
