@@ -805,22 +805,13 @@ class VehiclesView(ScenarioMixIn, TemplateView):
         default_vehicle_types = all_default_vehicle_types.exclude(name__icontains="Zusatzheizung")
 
         # annotate vehicle types with consumption at average speed km/h, 0 incline and 50% lol
+        # over the temperature range of their consumption table
         for vt in all_default_vehicle_types:
             # TODO: use average speed of vehicle type
             consumption: Consumption = Consumption.objects.get(vehicle_class__vehicle_types=vt)
-
-            def get_cons(temperature):
-                return consumption.get_consumption(
-                    {
-                        SPEED: average_speed_kmh,
-                        T_AMB: temperature,
-                        INCLINE: 0,
-                        LEVEL_OF_LOADING: 0.5,
-                    }
-                )
-
-            consumption_over_temp = [[temp, get_cons(temp)[0]] for temp in range(-10, 40, 5)]
-            vt.consumption_over_temp = consumption_over_temp
+            vt.consumption_over_temp = consumption.consumption_over_temperature(
+                {SPEED: average_speed_kmh, INCLINE: 0, LEVEL_OF_LOADING: 0.5}
+            )
 
         # if the child / mutation scenario has no vehicle types create them
         # for each parent vehicle type, with a mutated vehicle type of this scenario. PseudoCode:

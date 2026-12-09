@@ -6,7 +6,11 @@ from functools import partial
 import numpy as np
 import pandas as pd
 from pathlib import Path
-from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+from scipy.interpolate import (
+    LinearNDInterpolator,
+    NearestNDInterpolator,
+    RegularGridInterpolator,
+)
 from scipy.spatial._qhull import QhullError
 import shutil
 import warnings
@@ -707,9 +711,40 @@ class Consumption(models.Model):
             output = self.nearest_interpolator(point)
         return output
 
+    def consumption_over_temperature(self, input_point: dict, step: float = 5) -> list[list[float]]:
+        """
+        Get the consumption over the table's ambient temperature range.
+
+        The consumption is evaluated at the table's own temperatures and at the multiples of
+        *step* between them. For a table on a regular grid it is linear in the temperature
+        between the table's temperatures, so a line through these points is the exact curve.
+
+        :param input_point: Input conditions of all columns but T_AMB
+        :type input_point: dict
+        :param step: Spacing of the additional temperatures in °C
+        :type step: float
+        :return: Pairs of temperature and consumption, sorted by temperature
+        :rtype: list[list[float]]
+        """
+        table_temperatures = np.asarray(self.data_points, dtype=float)[:, self.columns.index(T_AMB)]
+        t_min, t_max = table_temperatures.min(), table_temperatures.max()
+        temperatures = np.union1d(
+            table_temperatures, np.arange(np.ceil(t_min / step) * step, t_max, step)
+        )
+        return [
+            [float(t), float(np.squeeze(self.get_consumption({**input_point, T_AMB: t})))]
+            for t in temperatures
+        ]
+
     def _set_interpolators(self):
         """
         Set interpolation functions for consumption data.
+
+        A table on a complete regular grid (like the default tables) is interpolated multilinearly
+        between its grid points and clipped to its bounds, like SimBA's lookup
+        (``simba.util.nd_interp``). Other tables are interpolated linearly over a Delaunay
+        triangulation, with the nearest point outside of it. On a grid the triangulation splits
+        the cells arbitrarily, which gave the consumption plot of the vehicles page dips (#411).
         """
         if self._dims() == 1:
             data = np.array(self.data_points).squeeze()
@@ -726,6 +761,11 @@ class Consumption(models.Model):
 
             self.nearest_interpolator = find_nearest
             return
+        multilinear = self._multilinear_interpolator()
+        if multilinear is not None:
+            self.linear_interpolator = multilinear
+            self.nearest_interpolator = NearestNDInterpolator(self.data_points, self.values)
+            return
         try:
             self.linear_interpolator = LinearNDInterpolator(self.data_points, self.values)
         except QhullError:
@@ -735,6 +775,39 @@ class Consumption(models.Model):
             )
             self.linear_interpolator = NearestNDInterpolator(self.data_points, self.values)
         self.nearest_interpolator = NearestNDInterpolator(self.data_points, self.values)
+
+    def _multilinear_interpolator(self):
+        """
+        Get the multilinear interpolation of a table on a complete regular grid.
+
+        :return: Interpolation function, clipping points to the table's bounds, or None if the
+            table is not a complete regular grid
+        """
+        points = np.asarray(self.data_points, dtype=float)
+        values = np.asarray(self.values, dtype=float)
+        if points.ndim != 2 or len(points) != len(values) or not np.isfinite(values).all():
+            return None
+        axes = [np.unique(column) for column in points.T]
+        shape = tuple(len(axis) for axis in axes)
+        if min(shape) < 2 or np.prod(shape) != len(points):
+            return None
+        grid = np.full(shape, np.nan)
+        grid[tuple(np.searchsorted(axis, column) for axis, column in zip(axes, points.T))] = values
+        if np.isnan(grid).any():
+            # Duplicate points
+            return None
+        interpolator = RegularGridInterpolator(axes, grid)
+        lower = [axis[0] for axis in axes]
+        upper = [axis[-1] for axis in axes]
+
+        def interpolate(point):
+            result = interpolator(
+                np.clip(np.atleast_2d(np.asarray(point, dtype=float)), lower, upper)
+            )
+            # Same shape as LinearNDInterpolator's: a scalar for a tuple, else an array
+            return result[0] if isinstance(point, tuple) else result
+
+        return interpolate
 
     def _dims(self):
         return np.array(self.data_points).shape[1]
