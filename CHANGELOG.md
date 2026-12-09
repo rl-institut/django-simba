@@ -23,6 +23,10 @@ Template:
 - [(#125)](https://github.com/rl-institut/django-simba/issues/125)
 - Run the Django tests in CI with Python 3.11, 3.12 and 3.13
 - Add legacy-cgi for Python 3.13, since coreapi (required by djangorestframework-mvt) imports the removed cgi module
+- The production image (Dockerfile) and the local development image now run Python 3.13 (python:3.13-slim)
+- Install Poetry 2.5.3 instead of 1.4.2 in the Docker images, matching the Poetry 2 lock file
+- Run flake8/black and the API tests in CI with Python 3.13
+- README: name Python 3.13 as the recommended version
 
 - [(#408)](https://github.com/rl-institut/django-simba/issues/408)
 - Retry failed requests of the result page charts (e.g. after a worker timeout) instead of leaving them empty until a page refresh

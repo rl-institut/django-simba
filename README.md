@@ -19,7 +19,7 @@ The simulation uses [SimBA](https://github.com/rl-institut/SimBA) and [eFLIPS-De
     ```bash
     git clone git@github.com:rl-institut/django-simba.git
     ```
-2. Python 3.11, 3.12 or 3.13
+2. Python 3.13 (recommended, also used by the Docker images); 3.11 and 3.12 are supported as well
 3. GDAL
     - Linux: via the system's package manager (e.g. `apt install gdal-bin` on Ubuntu)
     - macOS: via [Homebrew](https://brew.sh/) (`brew install gdal`)

@@ -1,11 +1,11 @@
-FROM python:3.11-slim
+FROM python:3.13-slim
 
 # Add django as user and group
 RUN addgroup --system django \
     && adduser --system --ingroup django django
 
 # Configure Poetry
-ENV POETRY_VERSION=1.4.2
+ENV POETRY_VERSION=2.5.3
 ENV POETRY_HOME=/opt/poetry
 ENV POETRY_VENV=/opt/poetry-venv
 ENV POETRY_CACHE_DIR=/opt/.cache
